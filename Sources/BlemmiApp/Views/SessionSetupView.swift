@@ -10,10 +10,10 @@ struct SessionSetupView: View {
 
     private let presets: [(minutes: Int, label: String)] = [
         (15, "15m"),
-        (30, "30m"),
         (60, "1h"),
         (120, "2h"),
-        (240, "4h")
+        (240, "4h"),
+        (480, "8h")
     ]
     private let quickDomains = ["github.com", "docs.google.com", "linear.app", "notion.so", "figma.com"]
 
@@ -69,88 +69,82 @@ struct SessionSetupView: View {
 
                 // 2. Duration & Mode
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .center, spacing: 14) {
-                            DurationDialView(minutes: $appState.draftDurationMinutes)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("2. Duration")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            HStack(spacing: 10) {
+                                HStack(spacing: 3) {
+                                    Button("-") {
+                                        appState.adjustDraftHours(by: -1)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                    .disabled(appState.draftDurationMinutes <= 5)
 
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    Text("2. Duration")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text(AppState.formatDuration(minutes: appState.draftDurationMinutes))
-                                        .font(.system(size: 13, weight: .bold, design: .monospaced))
+                                    Text("\(draftHours)h")
+                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        .frame(minWidth: 22)
+
+                                    Button("+") {
+                                        appState.adjustDraftHours(by: 1)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                    .disabled(appState.draftDurationMinutes >= 480)
                                 }
 
-                                // Quick-rising presets up to 4 hours
-                                HStack(spacing: 6) {
-                                    ForEach(presets, id: \.minutes) { preset in
-                                        Button(preset.label) {
-                                            appState.setDraftDuration(minutes: preset.minutes)
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.small)
-                                        .tint(appState.draftDurationMinutes == preset.minutes ? Color(red: 0.74, green: 0.20, blue: 0.14) : nil)
+                                HStack(spacing: 3) {
+                                    Button("-") {
+                                        appState.adjustDraftMinutes(by: -5)
                                     }
-                                }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                    .disabled(appState.draftDurationMinutes <= 5)
 
-                                // Hour & minute step controls
-                                HStack(spacing: 12) {
-                                    HStack(spacing: 4) {
-                                        Text("\(draftHours)h")
-                                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                            .frame(width: 24, alignment: .trailing)
-                                        Button("-") {
-                                            appState.adjustDraftHours(by: -1)
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.mini)
-                                        .disabled(appState.draftDurationMinutes <= 5)
-                                        Button("+1h") {
-                                            appState.adjustDraftHours(by: 1)
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.mini)
-                                        .disabled(appState.draftDurationMinutes >= 240)
-                                    }
+                                    Text("\(draftRemainderMinutes)m")
+                                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                        .frame(minWidth: 26)
 
-                                    HStack(spacing: 4) {
-                                        Text("\(draftRemainderMinutes)m")
-                                            .font(.system(size: 12, weight: .medium, design: .monospaced))
-                                            .frame(width: 30, alignment: .trailing)
-                                        Button("-5m") {
-                                            appState.adjustDraftMinutes(by: -5)
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.mini)
-                                        .disabled(appState.draftDurationMinutes <= 5)
-                                        Button("+5m") {
-                                            appState.adjustDraftMinutes(by: 5)
-                                        }
-                                        .buttonStyle(.bordered)
-                                        .controlSize(.mini)
-                                        .disabled(appState.draftDurationMinutes >= 240)
+                                    Button("+") {
+                                        appState.adjustDraftMinutes(by: 5)
                                     }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.mini)
+                                    .disabled(appState.draftDurationMinutes >= 480)
                                 }
                             }
                         }
 
-                        Divider()
-
-                        HStack(spacing: 12) {
+                        // Quick presets up to 8 hours
+                        HStack(spacing: 6) {
+                            ForEach(presets, id: \.minutes) { preset in
+                                Button(preset.label) {
+                                    appState.setDraftDuration(minutes: preset.minutes)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .tint(appState.draftDurationMinutes == preset.minutes ? Color(red: 0.74, green: 0.20, blue: 0.14) : nil)
+                            }
+                            Spacer()
                             Picker("", selection: $appState.strictness) {
                                 ForEach(StrictnessMode.allCases) { mode in
                                     Text(mode.label).tag(mode)
                                 }
                             }
                             .pickerStyle(.segmented)
-                            .frame(width: 190)
+                            .frame(width: 185)
+                        }
 
+                        HStack(spacing: 14) {
+                            Toggle("Dim screen", isOn: $appState.dimScreenOnDistraction)
+                            Toggle("Sounds", isOn: $appState.playSounds)
                             Spacer()
-
-                            Toggle("Dim", isOn: $appState.dimScreenOnDistraction)
-                            Toggle("Sound", isOn: $appState.playSounds)
+                            Text(appState.strictness.summary)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
                         }
                         .font(.system(size: 12))
                     }
@@ -213,7 +207,7 @@ struct SessionSetupView: View {
                                 }
                             }
                         }
-                        .frame(height: 145)
+                        .frame(height: 150)
                     }
                     .padding(4)
                 }
@@ -328,73 +322,6 @@ struct SessionSetupView: View {
         } else {
             domainError = true
         }
-    }
-}
-
-/// Interactive circular 4-hour duration dial supporting drag & click in 15m / 1h increments.
-@MainActor
-struct DurationDialView: View {
-    @Binding var minutes: Int
-
-    private let maxMinutes: Double = 240.0
-    private let dialSize: CGFloat = 78
-
-    private var progress: Double {
-        min(1.0, max(0.0, Double(minutes) / maxMinutes))
-    }
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .stroke(Color.primary.opacity(0.10), lineWidth: 7)
-
-            Circle()
-                .trim(from: 0, to: progress)
-                .stroke(
-                    Color(red: 0.74, green: 0.20, blue: 0.14),
-                    style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                )
-                .rotationEffect(.degrees(-90))
-
-            // 1h, 2h, 3h, 4h quarter markers around the dial
-            ForEach(0..<4, id: \.self) { quarter in
-                Circle()
-                    .fill(Color.secondary.opacity(0.55))
-                    .frame(width: 3, height: 3)
-                    .offset(y: -(dialSize / 2.0))
-                    .rotationEffect(.degrees(Double(quarter) * 90.0))
-            }
-
-            VStack(spacing: 1) {
-                Text(AppState.formatDuration(minutes: minutes))
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
-                Text("max 4h")
-                    .font(.system(size: 8))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: dialSize, height: dialSize)
-        .contentShape(Circle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    updateMinutes(for: value.location)
-                }
-        )
-        .help("Drag around dial (up to 4 hours; snaps to 15m and hour ticks).")
-    }
-
-    private func updateMinutes(for point: CGPoint) {
-        let center = CGPoint(x: dialSize / 2.0, y: dialSize / 2.0)
-        let dx = Double(point.x - center.x)
-        let dy = Double(point.y - center.y)
-        var angle = atan2(dy, dx) + (.pi / 2.0)
-        if angle < 0 { angle += 2.0 * .pi }
-        let fraction = angle / (2.0 * .pi)
-        let rawMinutes = fraction * maxMinutes
-        // Snap to 15-minute increments (and cleanly hits 1h, 2h, 3h, 4h ticks)
-        let snapped = max(15, min(240, Int((rawMinutes / 15.0).rounded()) * 15))
-        minutes = snapped
     }
 }
 

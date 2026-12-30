@@ -123,26 +123,29 @@ struct StageOverlayView: View {
         GeometryReader { geo in
             ZStack {
                 ForEach(appState.escalation.stageActors) { actor in
+                    let animDur = actor.isSnappyStopMotion ? 0.18 : 0.065
                     VStack(spacing: 4) {
                         if let caption = actor.caption {
                             SpeechBubbleView(text: caption, urgent: true)
                         }
                         CharacterSpriteView(
                             character: actor.sprite,
-                            size: 136 * actor.scale,
+                            size: EscalationEngine.baseSpritePoints * actor.scale,
                             flipped: actor.isFlipped
                         )
                         .rotationEffect(.degrees(actor.rotationDegrees))
                         .shadow(color: .black.opacity(0.32), radius: 10, x: 0, y: 5)
                     }
                     .position(
-                        x: actor.x * geo.size.width,
-                        y: actor.y * geo.size.height
+                        x: actor.x * geo.size.width + actor.offsetX,
+                        y: actor.y * geo.size.height + actor.offsetY
                     )
                     .zIndex(actor.zIndex)
-                    .animation(.easeInOut(duration: 0.18), value: actor.x)
-                    .animation(.easeInOut(duration: 0.18), value: actor.y)
-                    .animation(.easeInOut(duration: 0.16), value: actor.scale)
+                    .animation(.easeInOut(duration: animDur), value: actor.x)
+                    .animation(.easeInOut(duration: animDur), value: actor.y)
+                    .animation(.easeInOut(duration: animDur), value: actor.offsetX)
+                    .animation(.easeInOut(duration: animDur), value: actor.offsetY)
+                    .animation(.easeInOut(duration: animDur), value: actor.scale)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

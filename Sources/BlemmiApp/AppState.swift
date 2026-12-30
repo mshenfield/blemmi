@@ -89,7 +89,7 @@ final class AppState {
     }
 
     static func formatDuration(minutes: Int) -> String {
-        let clamped = max(1, min(240, minutes))
+        let clamped = max(1, min(480, minutes))
         let h = clamped / 60
         let m = clamped % 60
         if h > 0 && m > 0 {
@@ -104,15 +104,15 @@ final class AppState {
     // MARK: - Draft Helpers
 
     func setDraftDuration(minutes: Int) {
-        draftDurationMinutes = max(5, min(240, minutes))
+        draftDurationMinutes = max(5, min(480, minutes))
     }
 
     func adjustDraftHours(by delta: Int) {
         let next = draftDurationMinutes + delta * 60
         if next < 5 {
             draftDurationMinutes = 5
-        } else if next > 240 {
-            draftDurationMinutes = 240
+        } else if next > 480 {
+            draftDurationMinutes = 480
         } else {
             draftDurationMinutes = next
         }
@@ -120,7 +120,7 @@ final class AppState {
 
     func adjustDraftMinutes(by delta: Int) {
         let next = draftDurationMinutes + delta
-        draftDurationMinutes = max(5, min(240, next))
+        draftDurationMinutes = max(5, min(480, next))
     }
 
     func refreshInstalledApps() {
@@ -313,26 +313,26 @@ final class AppState {
 
         previewTask = Task { @MainActor [weak self] in
             var frames = 0
-            let scenarioFrames = 46 // ~11.5 seconds of active scenario choreography at 4 fps
+            let scenarioFrames = 184 // ~11.5 seconds of smooth 16 fps choreography
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(62))
                 guard !Task.isCancelled, let self, self.isPreviewRunning else { break }
                 frames += 1
 
                 if frames == scenarioFrames {
-                    // Return to task -> triggers the dismissal choreography (cartwheel / angel carry / swallow chain)
+                    // Return to task -> triggers dismissal choreography
                     _ = self.escalation.tick(evaluation: .allowed)
                 } else if frames < scenarioFrames {
-                    if frames % 4 == 0 {
+                    if frames % 16 == 0 {
                         let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))
                         if cue {
                             SoundEffects.play(for: self.escalation.tier, enabled: self.playSounds)
                         }
                     }
-                    self.escalation.stepAnimation(dt: 0.25)
+                    self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 } else {
-                    self.escalation.stepAnimation(dt: 0.25)
-                    if !self.escalation.isExiting && frames >= scenarioFrames + 12 {
+                    self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+                    if !self.escalation.isExiting && frames >= scenarioFrames + 48 {
                         self.stopPreview()
                         break
                     }
@@ -373,7 +373,7 @@ final class AppState {
         }
     }
 
-    // MARK: - Private Monitoring & 4fps Claymation Loops
+    // MARK: - Private Monitoring & 16fps Smooth Animation Loops
 
     private func startTickTimer() {
         tickTask?.cancel()
@@ -390,9 +390,9 @@ final class AppState {
         animationTask?.cancel()
         animationTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(62))
                 guard !Task.isCancelled, let self, self.isSessionActive else { break }
-                self.escalation.stepAnimation(dt: 0.25)
+                self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 self.overlayCoordinator.syncOverlays(from: self)
             }
         }
@@ -477,7 +477,7 @@ final class AppState {
         let ud = UserDefaults.standard
         let savedDuration = ud.integer(forKey: "blemmi.draftDurationMinutes")
         if savedDuration >= 5 {
-            draftDurationMinutes = min(240, savedDuration)
+            draftDurationMinutes = min(480, savedDuration)
         }
         if let domains = ud.stringArray(forKey: "blemmi.allowedDomains") {
             allowedDomains = domains

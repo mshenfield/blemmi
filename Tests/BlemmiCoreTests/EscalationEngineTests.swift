@@ -2,14 +2,15 @@ import XCTest
 @testable import BlemmiCore
 
 final class EscalationEngineTests: XCTestCase {
-    func testChillIdleFramesAnimateAndRotateDuringCalmFocus() {
+    func testChillIdleFramesUseIntermediateTransitionsBetweenActivities() {
         var engine = EscalationEngine()
         var seenSprites = Set<CharacterID>()
 
-        for _ in 0..<50 {
+        let totalSeconds = Int(CharacterID.seatedIdleTotalDuration.rounded(.up)) + 2
+        for _ in 0..<totalSeconds {
             engine.tick(evaluation: .allowed)
-            for _ in 0..<4 {
-                engine.stepAnimation(dt: 0.25)
+            for _ in 0..<16 {
+                engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 seenSprites.insert(engine.cornerCharacter)
             }
         }
@@ -17,53 +18,69 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertEqual(engine.tier, .calm)
         XCTAssertTrue(seenSprites.contains(.blemmiWorking))
         XCTAssertTrue(seenSprites.contains(.blemmiWorkingFlip))
+        XCTAssertTrue(seenSprites.contains(.blemmiReachScroll))
+        XCTAssertTrue(seenSprites.contains(.blemmiSeatedRest))
+        XCTAssertTrue(seenSprites.contains(.blemmiReachClub))
         XCTAssertTrue(seenSprites.contains(.blemmiTwirling))
         XCTAssertTrue(seenSprites.contains(.blemmiClubSwing))
+        XCTAssertTrue(seenSprites.contains(.blemmiReachCup))
         XCTAssertTrue(seenSprites.contains(.blemmiCup))
         XCTAssertTrue(seenSprites.contains(.blemmiCupSip))
     }
 
-    func testAllFourScenariosProduceExpectedChoreographedActors() {
+    func testAllFourScenariosUseTightContactAndOrganicBudding() {
         let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "x.com")
 
-        // 1. Pyramid builds 6 stacked Blemmis + Angel onlooker
+        // 1. Tightly stacked pyramid with exact point-space offsets
         var pyr = EscalationEngine()
         pyr.preferredScenario = .pyramid
         for _ in 0..<12 {
             pyr.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<4 { pyr.stepAnimation(dt: 0.25) }
+            for _ in 0..<16 { pyr.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
         }
-        XCTAssertGreaterThanOrEqual(pyr.stageActors.count, 6)
-        XCTAssertTrue(pyr.stageActors.contains { $0.sprite == .blemmiBrace })
+        let baseActors = pyr.stageActors.filter { $0.id.hasPrefix("pyr-b") }
+        let midActors = pyr.stageActors.filter { $0.id.hasPrefix("pyr-m") }
+        let topActor = pyr.stageActors.first { $0.id == "pyr-top" }
+        XCTAssertEqual(baseActors.count, 3)
+        XCTAssertEqual(midActors.count, 2)
+        XCTAssertNotNil(topActor)
+        // Verify vertical spacing is tight (~102pt per tier, less than sprite height so feet sit directly on shoulders)
+        XCTAssertLessThan(abs(midActors[0].offsetY - baseActors[0].offsetY), EscalationEngine.baseSpritePoints)
+        XCTAssertEqual(topActor?.offsetY ?? 0, midActors[0].offsetY * 2, accuracy: 1.0)
 
-        // 2. Bud & Catch throws baby, grows, buds, and plays catch
+        // 2. Bud & Catch uses 3-stage organic tumor budding (lump -> emerging face -> pinch-off) + throw
         var catchEngine = EscalationEngine()
         catchEngine.preferredScenario = .budAndCatch
-        var sawBud = false
+        var sawLump = false
+        var sawEmergingFace = false
+        var sawPinch = false
         var sawThrow = false
-        var sawBaby = false
         for _ in 0..<14 {
             catchEngine.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<4 {
-                catchEngine.stepAnimation(dt: 0.25)
-                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiBud1 || $0.sprite == .blemmiBud2 }) { sawBud = true }
-                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiThrow }) { sawThrow = true }
-                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiBaby }) { sawBaby = true }
+            for _ in 0..<16 {
+                catchEngine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+                for a in catchEngine.stageActors {
+                    if a.sprite == .blemmiBudLump { sawLump = true }
+                    if a.sprite == .blemmiBud1 { sawEmergingFace = true }
+                    if a.sprite == .blemmiBud2 { sawPinch = true }
+                    if a.sprite == .blemmiThrow { sawThrow = true }
+                }
             }
         }
-        XCTAssertTrue(sawBud)
+        XCTAssertTrue(sawLump)
+        XCTAssertTrue(sawEmergingFace)
+        XCTAssertTrue(sawPinch)
         XCTAssertTrue(sawThrow)
-        XCTAssertTrue(sawBaby)
 
-        // 3. Bud & Swallow grows giant in the middle of the window
+        // 3. Bud & Swallow grows giant smoothly in the middle of the window
         var swallow = EscalationEngine()
         swallow.preferredScenario = .budAndSwallow
         var maxScale = 0.0
         var sawGulp = false
-        for _ in 0..<16 {
+        for _ in 0..<18 {
             swallow.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<4 {
-                swallow.stepAnimation(dt: 0.25)
+            for _ in 0..<16 {
+                swallow.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 for actor in swallow.stageActors {
                     maxScale = max(maxScale, actor.scale)
                     if actor.sprite == .blemmiGulp1 || actor.sprite == .blemmiGulp2 {
@@ -73,30 +90,30 @@ final class EscalationEngineTests: XCTestCase {
             }
         }
         XCTAssertTrue(sawGulp)
-        XCTAssertGreaterThan(maxScale, 1.5, "Swallowing baby Blemmis should grow the center Blemmi large")
+        XCTAssertGreaterThan(maxScale, 1.5)
 
-        // 4. Angel Drop descends from top and places Blemmis along bottom
+        // 4. Angel Drop uses tight hand-to-shoulder contact and places Blemmis along bottom
         var angel = EscalationEngine()
         angel.preferredScenario = .angelDrop
-        var sawAngel = false
+        var sawTightGrip = false
         var sawBottomBlemmi = false
-        for _ in 0..<10 {
+        for _ in 0..<11 {
             angel.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<4 {
-                angel.stepAnimation(dt: 0.25)
-                if angel.stageActors.contains(where: { $0.sprite == .angelCarry1 || $0.sprite == .angelCarry2 }) {
-                    sawAngel = true
+            for _ in 0..<16 {
+                angel.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+                if angel.stageActors.contains(where: { $0.sprite.kind == .angel && $0.offsetY < -40 && $0.offsetY > -90 }) {
+                    sawTightGrip = true
                 }
                 if angel.stageActors.contains(where: { $0.sprite.kind == .blemmye && $0.y >= 0.80 }) {
                     sawBottomBlemmi = true
                 }
             }
         }
-        XCTAssertTrue(sawAngel)
+        XCTAssertTrue(sawTightGrip)
         XCTAssertTrue(sawBottomBlemmi)
     }
 
-    func testAllThreeExitChoreographiesPlayAndClearCleanly() {
+    func testAllThreeExitsPreserveSnappyCartwheelAndSmoothOthers() {
         let reason = DistractionReason.disallowedApp(appName: "Discord")
 
         for exitMode in ExitChoreography.allCases {
@@ -106,37 +123,36 @@ final class EscalationEngineTests: XCTestCase {
 
             for _ in 0..<8 {
                 engine.tick(evaluation: .distracted(reason: reason))
-                for _ in 0..<4 { engine.stepAnimation(dt: 0.25) }
+                for _ in 0..<16 { engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
             }
             XCTAssertFalse(engine.stageActors.isEmpty)
 
-            // Return to task -> begins chosen exit choreography
             engine.tick(evaluation: .allowed)
             XCTAssertEqual(engine.activeExit, exitMode)
             XCTAssertTrue(engine.isExiting)
 
-            var sawExpectedExitSprite = false
-            for _ in 0..<14 {
-                engine.stepAnimation(dt: 0.25)
+            var sawExpected = false
+            for _ in 0..<50 {
+                engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 switch exitMode {
                 case .cartwheelOff:
-                    if engine.stageActors.contains(where: { $0.sprite == .blemmiCartwheel1 || $0.sprite == .blemmiCartwheel2 }) {
-                        sawExpectedExitSprite = true
+                    if engine.stageActors.contains(where: { ($0.sprite == .blemmiCartwheel1 || $0.sprite == .blemmiCartwheel2) && $0.isSnappyStopMotion }) {
+                        sawExpected = true
                     }
                 case .angelCarryOff:
-                    if engine.stageActors.contains(where: { $0.sprite == .angelCarry1 || $0.sprite == .angelCarry2 }) {
-                        sawExpectedExitSprite = true
+                    if engine.stageActors.contains(where: { ($0.sprite == .angelCarry1 || $0.sprite == .angelCarry2) && !$0.isSnappyStopMotion }) {
+                        sawExpected = true
                     }
                 case .swallowChain:
-                    if engine.stageActors.contains(where: { $0.sprite == .blemmiGulp1 || $0.sprite == .blemmiGulp2 }) {
-                        sawExpectedExitSprite = true
+                    if engine.stageActors.contains(where: { ($0.sprite == .blemmiGulp1 || $0.sprite == .blemmiGulp2) && !$0.isSnappyStopMotion }) {
+                        sawExpected = true
                     }
                 }
             }
 
-            XCTAssertTrue(sawExpectedExitSprite, "Exit \(exitMode) did not display its expected animation frames")
-            XCTAssertFalse(engine.isExiting, "Exit \(exitMode) should finish after exitDurationSeconds")
-            XCTAssertTrue(engine.stageActors.isEmpty, "Stage actors should clear after \(exitMode)")
+            XCTAssertTrue(sawExpected, "Exit \(exitMode) failed expected frame/cadence check")
+            XCTAssertFalse(engine.isExiting)
+            XCTAssertTrue(engine.stageActors.isEmpty)
         }
     }
 
