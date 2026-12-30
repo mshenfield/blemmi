@@ -2,13 +2,14 @@ import AppKit
 import SwiftUI
 import BlemmiCore
 
-/// Manages floating borderless macOS NSPanels for the corner Blemmi, dimming vignette, and multiplying swarm.
+/// Manages floating borderless macOS NSPanels for the corner Blemmi, dimming vignette,
+/// and full-screen click-through choreography stage.
 @MainActor
 final class OverlayCoordinator {
     private weak var appState: AppState?
     private var companionPanel: NSPanel?
+    private var stagePanel: NSPanel?
     private var dimmerPanels: [NSPanel] = []
-    private var swarmPanels: [UUID: NSPanel] = [:]
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -23,8 +24,7 @@ final class OverlayCoordinator {
                 ignoresMouseEvents: false,
                 movable: true
             )
-            let rootView = CornerCompanionView(appState: appState)
-            let hosting = NSHostingView(rootView: rootView)
+            let hosting = NSHostingView(rootView: CornerCompanionView(appState: appState))
             hosting.wantsLayer = true
             hosting.layer?.backgroundColor = NSColor.clear.cgColor
             panel.contentView = hosting
@@ -36,8 +36,9 @@ final class OverlayCoordinator {
     func syncOverlays(from state: AppState) {
         self.appState = state
 
-        // 1. Ensure companion is visible during session or preview
-        if state.isSessionActive || state.isPreviewRunning {
+        // 1. Keep companion visible during session, preview, or active exit choreography
+        let active = state.isSessionActive || state.isPreviewRunning || state.escalation.isExiting
+        if active {
             showCompanion()
         } else {
             hideAll()
@@ -49,44 +50,11 @@ final class OverlayCoordinator {
         let dimOpacity = dimEnabled ? state.escalation.tier.dimOpacity : 0.0
         updateDimmers(opacity: dimOpacity)
 
-        // 3. Swarm figures (add new, remove vanished)
-        let currentFigures = state.escalation.spawnedFigures
-        let validIDs = Set(currentFigures.map(\.id))
+        // 3. Full-screen transparent choreography stage (click-through so Mac stays usable)
+        let hasStageActors = !state.escalation.stageActors.isEmpty
+        updateStage(visible: hasStageActors, state: state)
 
-        for (id, panel) in swarmPanels where !validIDs.contains(id) {
-            panel.orderOut(nil)
-            swarmPanels.removeValue(forKey: id)
-        }
-
-        let targetScreen = NSScreen.main ?? NSScreen.screens.first
-        let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-
-        for figure in currentFigures where swarmPanels[figure.id] == nil {
-            let panelSize = NSSize(width: 240, height: 240)
-            let originX = visibleFrame.minX + CGFloat(figure.normalizedX) * (visibleFrame.width - panelSize.width)
-            let originY = visibleFrame.minY + CGFloat(figure.normalizedY) * (visibleFrame.height - panelSize.height)
-            let rect = NSRect(origin: NSPoint(x: originX, y: originY), size: panelSize)
-
-            let panel = makeFloatingPanel(
-                rect: rect,
-                level: .statusBar,
-                ignoresMouseEvents: false,
-                movable: true
-            )
-            let view = SwarmFigureView(
-                figure: figure,
-                onPoke: { [weak state] in state?.pokeFigure() },
-                onReturn: { [weak state] in state?.returnToAllowedApp() }
-            )
-            let hosting = NSHostingView(rootView: view)
-            hosting.wantsLayer = true
-            hosting.layer?.backgroundColor = NSColor.clear.cgColor
-            panel.contentView = hosting
-            panel.orderFrontRegardless()
-            swarmPanels[figure.id] = panel
-        }
-
-        // Keep corner companion on top of the dimmer
+        // Keep corner companion above dimmer and stage
         companionPanel?.orderFrontRegardless()
     }
 
@@ -94,20 +62,52 @@ final class OverlayCoordinator {
         companionPanel?.orderOut(nil)
         companionPanel = nil
 
+        stagePanel?.orderOut(nil)
+        stagePanel = nil
+
         for panel in dimmerPanels {
             panel.orderOut(nil)
         }
         dimmerPanels.removeAll()
-
-        for panel in swarmPanels.values {
-            panel.orderOut(nil)
-        }
-        swarmPanels.removeAll()
+        lastDimOpacity = 0.0
     }
 
     // MARK: - Private Helpers
 
     private var lastDimOpacity: Double = 0.0
+
+    private func updateStage(visible: Bool, state: AppState) {
+        guard visible else {
+            if stagePanel != nil {
+                stagePanel?.orderOut(nil)
+                stagePanel = nil
+            }
+            return
+        }
+
+        let targetScreen = NSScreen.main ?? NSScreen.screens.first
+        let visibleFrame = targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+
+        if let panel = stagePanel {
+            if panel.frame != visibleFrame {
+                panel.setFrame(visibleFrame, display: false)
+            }
+            panel.orderFrontRegardless()
+        } else {
+            let panel = makeFloatingPanel(
+                rect: visibleFrame,
+                level: .statusBar,
+                ignoresMouseEvents: true,
+                movable: false
+            )
+            let hosting = NSHostingView(rootView: StageOverlayView(appState: state))
+            hosting.wantsLayer = true
+            hosting.layer?.backgroundColor = NSColor.clear.cgColor
+            panel.contentView = hosting
+            panel.orderFrontRegardless()
+            stagePanel = panel
+        }
+    }
 
     private func updateDimmers(opacity: Double) {
         if opacity <= 0.001 {

@@ -3,13 +3,13 @@ import Foundation
 import Observation
 import BlemmiCore
 
-/// Central observable state coordinating focus sessions, workspace monitoring, escalation, and overlays.
+/// Central observable state coordinating focus sessions, workspace monitoring, choreography, and overlays.
 @Observable
 @MainActor
 final class AppState {
     // MARK: - Draft Configuration (persisted lightly via UserDefaults)
     var draftTask: String = ""
-    var draftDurationMinutes: Int = 25
+    var draftDurationMinutes: Int = 30
     var selectedApps: [AllowedApp] = []
     var allowedDomains: [String] = []
     var allowAllSitesInAllowedBrowsers: Bool = false
@@ -35,7 +35,8 @@ final class AppState {
     // MARK: - Escalation & Preview State
     var escalation = EscalationEngine()
     var isPreviewRunning: Bool = false
-    private var previewSecondsElapsed: Int = 0
+    var previewLabel: String = "Preview"
+    private var previewCycleIndex: Int = 0
 
     // MARK: - History & Permissions
     var history: [SessionRecord] = []
@@ -47,6 +48,7 @@ final class AppState {
     private let historyStore: SessionHistoryStore
     let overlayCoordinator = OverlayCoordinator()
     private var tickTask: Task<Void, Never>?
+    private var animationTask: Task<Void, Never>?
     private var previewTask: Task<Void, Never>?
     private var vowNoticeClearTask: Task<Void, Never>?
 
@@ -77,12 +79,49 @@ final class AppState {
 
     static func formatClock(seconds: Int) -> String {
         let clamped = max(0, seconds)
-        let mins = clamped / 60
+        let hours = clamped / 3600
+        let mins = (clamped % 3600) / 60
         let secs = clamped % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, mins, secs)
+        }
         return String(format: "%02d:%02d", mins, secs)
     }
 
+    static func formatDuration(minutes: Int) -> String {
+        let clamped = max(1, min(240, minutes))
+        let h = clamped / 60
+        let m = clamped % 60
+        if h > 0 && m > 0 {
+            return "\(h)h \(m)m"
+        } else if h > 0 {
+            return "\(h)h"
+        } else {
+            return "\(m)m"
+        }
+    }
+
     // MARK: - Draft Helpers
+
+    func setDraftDuration(minutes: Int) {
+        draftDurationMinutes = max(5, min(240, minutes))
+    }
+
+    func adjustDraftHours(by delta: Int) {
+        let next = draftDurationMinutes + delta * 60
+        if next < 5 {
+            draftDurationMinutes = 5
+        } else if next > 240 {
+            draftDurationMinutes = 240
+        } else {
+            draftDurationMinutes = next
+        }
+    }
+
+    func adjustDraftMinutes(by delta: Int) {
+        let next = draftDurationMinutes + delta
+        draftDurationMinutes = max(5, min(240, next))
+    }
 
     func refreshInstalledApps() {
         discoveredApps = InstalledAppsProvider.discoverApps()
@@ -162,6 +201,7 @@ final class AppState {
         overlayCoordinator.syncOverlays(from: self)
 
         startTickTimer()
+        startAnimationLoop()
         _ = monitor.activatePreferredAllowedApp(from: config.allowedApps)
     }
 
@@ -224,7 +264,7 @@ final class AppState {
         _ = monitor.activatePreferredAllowedApp(from: config.allowedApps)
     }
 
-    /// Called when the user clicks a spawned admonisher figure on screen.
+    /// Called when the user clicks Blemmi while distracted.
     func pokeFigure() {
         let shouldSound = activeConfig?.playSounds ?? playSounds
         if escalation.pokeFigure() != nil {
@@ -233,45 +273,69 @@ final class AppState {
         }
     }
 
-    /// Triggers an accelerated 16-second desktop preview so the user can test Blemmi's cast & escalation anytime.
+    /// Toggles a desktop choreography preview (rotates scenarios & exits if none specified).
     func togglePreview() {
         if isPreviewRunning {
             stopPreview()
             return
         }
+        let scenarios = BlockingScenario.allCases
+        let exits = ExitChoreography.allCases
+        let scenario = scenarios[previewCycleIndex % scenarios.count]
+        let exit = exits[previewCycleIndex % exits.count]
+        previewCycleIndex += 1
+        startPreview(scenario: scenario, exit: exit)
+    }
+
+    /// Plays a specific Blemmi blocking scenario followed by a chosen dismissal exit on the desktop.
+    func startPreview(scenario: BlockingScenario, exit: ExitChoreography? = nil) {
         guard !isSessionActive else { return }
+        stopPreview()
+
+        let chosenExit = exit ?? ExitChoreography.allCases[previewCycleIndex % ExitChoreography.allCases.count]
         isPreviewRunning = true
-        previewSecondsElapsed = 0
+        previewLabel = "\(scenario.label) → \(chosenExit.label)"
+
         escalation = EscalationEngine()
+        escalation.preferredScenario = scenario
+        escalation.preferredExit = chosenExit
+
         overlayCoordinator.bind(appState: self)
         overlayCoordinator.showCompanion()
 
-        // Step faster (every 0.65s = +2 escalation seconds) so all tiers & cast show quickly.
         let sampleReason = DistractionReason.disallowedSite(appName: "Browser", domain: "distraction.example")
-        previewTask?.cancel()
-
-        // Trigger first warning tick immediately
-        _ = escalation.tick(evaluation: .distracted(reason: sampleReason))
+        // Advance quickly to admonition tier so the chosen scenario starts right away
+        for _ in 0..<4 {
+            _ = escalation.tick(evaluation: .distracted(reason: sampleReason))
+        }
         SoundEffects.play(for: escalation.tier, enabled: playSounds)
         overlayCoordinator.syncOverlays(from: self)
 
         previewTask = Task { @MainActor [weak self] in
+            var frames = 0
+            let scenarioFrames = 46 // ~11.5 seconds of active scenario choreography at 4 fps
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(650))
+                try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, let self, self.isPreviewRunning else { break }
-                self.previewSecondsElapsed += 2
-                if self.previewSecondsElapsed > 30 {
-                    // Show recovery moment then stop
-                    self.escalation.tick(evaluation: .allowed)
-                    self.overlayCoordinator.syncOverlays(from: self)
-                    try? await Task.sleep(for: .milliseconds(1400))
-                    guard !Task.isCancelled else { break }
-                    self.stopPreview()
-                    break
-                }
-                let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))
-                if cue {
-                    SoundEffects.play(for: self.escalation.tier, enabled: self.playSounds)
+                frames += 1
+
+                if frames == scenarioFrames {
+                    // Return to task -> triggers the dismissal choreography (cartwheel / angel carry / swallow chain)
+                    _ = self.escalation.tick(evaluation: .allowed)
+                } else if frames < scenarioFrames {
+                    if frames % 4 == 0 {
+                        let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))
+                        if cue {
+                            SoundEffects.play(for: self.escalation.tier, enabled: self.playSounds)
+                        }
+                    }
+                    self.escalation.stepAnimation(dt: 0.25)
+                } else {
+                    self.escalation.stepAnimation(dt: 0.25)
+                    if !self.escalation.isExiting && frames >= scenarioFrames + 12 {
+                        self.stopPreview()
+                        break
+                    }
                 }
                 self.overlayCoordinator.syncOverlays(from: self)
             }
@@ -283,6 +347,7 @@ final class AppState {
         previewTask = nil
         if isPreviewRunning {
             isPreviewRunning = false
+            previewLabel = "Preview"
             escalation.reset()
             overlayCoordinator.hideAll()
         }
@@ -308,7 +373,7 @@ final class AppState {
         }
     }
 
-    // MARK: - Private Monitoring Loop
+    // MARK: - Private Monitoring & 4fps Claymation Loops
 
     private func startTickTimer() {
         tickTask?.cancel()
@@ -317,6 +382,18 @@ final class AppState {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { break }
                 self.handleSecondTick()
+            }
+        }
+    }
+
+    private func startAnimationLoop() {
+        animationTask?.cancel()
+        animationTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled, let self, self.isSessionActive else { break }
+                self.escalation.stepAnimation(dt: 0.25)
+                self.overlayCoordinator.syncOverlays(from: self)
             }
         }
     }
@@ -368,6 +445,8 @@ final class AppState {
     private func teardownSession() {
         tickTask?.cancel()
         tickTask = nil
+        animationTask?.cancel()
+        animationTask = nil
         monitor.stopObservingAppSwitches()
         isSessionActive = false
         activeConfig = nil
@@ -397,8 +476,8 @@ final class AppState {
     private func restoreDraftPreferences() {
         let ud = UserDefaults.standard
         let savedDuration = ud.integer(forKey: "blemmi.draftDurationMinutes")
-        if savedDuration >= 1 {
-            draftDurationMinutes = savedDuration
+        if savedDuration >= 5 {
+            draftDurationMinutes = min(240, savedDuration)
         }
         if let domains = ud.stringArray(forKey: "blemmi.allowedDomains") {
             allowedDomains = domains

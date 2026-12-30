@@ -5,6 +5,7 @@ import BlemmiCore
 struct CastAndHelpView: View {
     @Bindable var appState: AppState
     @State private var permissionMessage: String?
+    @State private var previewExit: ExitChoreography = .cartwheelOff
 
     private let columns = [
         GridItem(.flexible(), spacing: 10),
@@ -17,27 +18,62 @@ struct CastAndHelpView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("The Cast")
+                        Text("Blemmi & Animations")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                        Text("Blemmi (8 chill & blocking poses), plus a cathedral gargoyle and medieval bestiary monsters.")
+                        Text("Real claymation-style frames for Blemmi, plus a carrier Angel.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(appState.isPreviewRunning ? "Stop preview" : "Preview scolding") {
-                        appState.togglePreview()
+                    if appState.isPreviewRunning {
+                        Button("Stop preview") {
+                            appState.stopPreview()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
-                    .disabled(appState.isSessionActive)
+                }
+
+                // Quick scenario & exit testers
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Test scenarios on your desktop")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+
+                        HStack(spacing: 6) {
+                            ForEach(BlockingScenario.allCases) { scenario in
+                                Button(scenario.label) {
+                                    appState.startPreview(scenario: scenario, exit: previewExit)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .disabled(appState.isSessionActive)
+                                .help(scenario.summary)
+                            }
+                        }
+
+                        HStack(spacing: 8) {
+                            Text("Exit:")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Picker("", selection: $previewExit) {
+                                ForEach(ExitChoreography.allCases) { exit in
+                                    Text(exit.label).tag(exit)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
+                    .padding(4)
                 }
 
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(CharacterID.galleryCast) { character in
                         VStack(spacing: 6) {
-                            CharacterSpriteView(character: character, size: 84)
+                            CharacterSpriteView(character: character, size: 80)
                             Text(character.displayName)
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 11, weight: .semibold))
                                 .multilineTextAlignment(.center)
                             Text(character.note)
                                 .font(.system(size: 10))
@@ -45,7 +81,7 @@ struct CastAndHelpView: View {
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 152)
+                        .frame(maxWidth: .infinity, minHeight: 146)
                         .padding(8)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
                     }
@@ -58,12 +94,13 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Blocking", value: "Allow only the apps and sites for one task. Anything else summons Blemmi and the bestiary.")
-                    HelpRow(key: "Escalation", value: "1s: watching. 5s: candle-snuffer dims lights + admonishing Blemmi. 12s: multiplying + gargoyle. 22s: bestiary siege.")
-                    HelpRow(key: "Poking", value: "Clicking a figure spawns another. Return to an allowed app to dismiss them.")
+                    HelpRow(key: "Idle", value: "While focused, Blemmi flips scroll pages, swings its club, and sips its warm cup.")
+                    HelpRow(key: "Scenarios", value: "Off-task triggers rotating routines: Blemmi Pyramid, Throw/Bud & Catch, Bud & Swallow Giant, or Angel Drop.")
+                    HelpRow(key: "Exits", value: "Returning to work dismisses Blemmis via cartwheeling off-screen, Angel carry-away, or swallowing each other.")
+                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted buds off an extra Blemmi.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")
-                    HelpRow(key: "Privacy", value: "100% local. No network calls, no cloud, no analytics. Tab URLs are checked in memory during sessions only and never saved.")
+                    HelpRow(key: "Privacy", value: "100% local. No network calls, no cloud, no analytics. Tab URLs are checked in memory only and never saved.")
 
                     Toggle("Save session ledger locally", isOn: $appState.saveSessionHistory)
                         .font(.system(size: 11))

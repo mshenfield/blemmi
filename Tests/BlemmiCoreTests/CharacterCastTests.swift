@@ -3,32 +3,33 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 13)
-        XCTAssertEqual(CharacterID.blemmyePoses.count, 8)
-        XCTAssertEqual(CharacterID.chillIdlePoses.count, 3)
-        XCTAssertEqual(CharacterID.monsterPool.count, 5)
-
+        XCTAssertEqual(CharacterID.allCases.count, 22)
         for character in CharacterID.allCases {
-            XCTAssertFalse(character.displayName.isEmpty, "Missing display name for \(character)")
-            XCTAssertFalse(character.note.isEmpty, "Missing note for \(character)")
-            XCTAssertFalse(character.quips.isEmpty, "Missing quips for \(character)")
-            XCTAssertFalse(character.spriteName.isEmpty)
+            XCTAssertFalse(character.displayName.isEmpty)
+            XCTAssertFalse(character.note.isEmpty)
+            XCTAssertFalse(character.quips.isEmpty, "Missing quips for \(character.rawValue)")
+            for line in character.quips {
+                XCTAssertLessThanOrEqual(line.count, 40, "Keep lines terse: \(line)")
+            }
         }
+        // Only Blemmyes and Carrier Angel are active now
+        let kinds = Set(CharacterID.allCases.map(\.kind))
+        XCTAssertEqual(kinds, [.blemmye, .angel])
+        XCTAssertEqual(CharacterID.chillIdleLoops.count, 3)
     }
 
     func testAllBundledSpriteFilesExistInRepository() {
-        let testFileURL = URL(fileURLWithPath: #filePath)
-        let repoRoot = testFileURL
+        let packageRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let spritesDir = repoRoot.appendingPathComponent("Sources/BlemmiApp/Resources/Sprites")
+        let spritesDir = packageRoot.appendingPathComponent("Sources/BlemmiApp/Resources/Sprites")
 
         for character in CharacterID.allCases {
-            let spriteURL = spritesDir.appendingPathComponent("\(character.spriteName).png")
+            let fileURL = spritesDir.appendingPathComponent("\(character.spriteName).png")
             XCTAssertTrue(
-                FileManager.default.fileExists(atPath: spriteURL.path),
-                "Missing PNG sprite at \(spriteURL.path)"
+                FileManager.default.fileExists(atPath: fileURL.path),
+                "Missing bundled sprite PNG: \(fileURL.path)"
             )
         }
     }

@@ -31,11 +31,10 @@ struct SpeechBubbleView: View {
     }
 }
 
-/// Floating corner companion (Blemmi) that works calmly beside you or scolds when distracted.
+/// Floating corner companion (Blemmi) that plays real-frame idle animations or scolds when distracted.
 @MainActor
 struct CornerCompanionView: View {
     @Bindable var appState: AppState
-    @State private var bobbing = false
 
     private var isDistracted: Bool {
         appState.escalation.tier >= .warning
@@ -54,10 +53,8 @@ struct CornerCompanionView: View {
 
             CharacterSpriteView(
                 character: appState.escalation.cornerCharacter,
-                size: isFurious ? 132 : 116
+                size: isFurious ? 132 : 118
             )
-            .rotationEffect(.degrees(bobbing ? (isFurious ? 5 : 1.5) : (isFurious ? -5 : -1.5)))
-            .offset(y: bobbing ? (isFurious ? -6 : -3) : 2)
             .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
             .onTapGesture {
                 if isDistracted {
@@ -68,7 +65,7 @@ struct CornerCompanionView: View {
             // Compact live pill
             HStack(spacing: 8) {
                 if appState.isPreviewRunning {
-                    Text("Preview")
+                    Text(appState.previewLabel)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                     Button("Stop") {
                         appState.stopPreview()
@@ -113,61 +110,44 @@ struct CornerCompanionView: View {
             )
         }
         .padding(14)
-        .animation(.spring(response: 0.32, dampingFraction: 0.72), value: appState.escalation.cornerCharacter)
-        .animation(.easeInOut(duration: 0.2), value: appState.escalation.cornerMessage)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
-                bobbing = true
-            }
-        }
+        .animation(.easeInOut(duration: 0.16), value: appState.escalation.cornerMessage)
     }
 }
 
-/// Floating spawned medieval figure (Blemmi, gargoyle, or bestiary monster).
+/// Full-screen transparent click-through stage rendering all choreographed Blemmi scenarios & exits.
 @MainActor
-struct SwarmFigureView: View {
-    let figure: SpawnedFigure
-    let onPoke: @MainActor () -> Void
-    let onReturn: @MainActor () -> Void
-
-    @State private var appeared = false
-    @State private var sway = false
+struct StageOverlayView: View {
+    @Bindable var appState: AppState
 
     var body: some View {
-        VStack(spacing: 5) {
-            SpeechBubbleView(text: figure.caption, urgent: true)
-
-            CharacterSpriteView(
-                character: figure.character,
-                size: 138 * figure.scale,
-                flipped: figure.isFlipped
-            )
-            .rotationEffect(.degrees(figure.tiltDegrees + (sway ? 3.0 : -3.0)))
-            .offset(y: sway ? -4 : 3)
-            .shadow(color: .black.opacity(0.34), radius: 10, x: 0, y: 5)
-            .onTapGesture {
-                onPoke()
-            }
-            .contextMenu {
-                Button("Back to work") {
-                    onReturn()
+        GeometryReader { geo in
+            ZStack {
+                ForEach(appState.escalation.stageActors) { actor in
+                    VStack(spacing: 4) {
+                        if let caption = actor.caption {
+                            SpeechBubbleView(text: caption, urgent: true)
+                        }
+                        CharacterSpriteView(
+                            character: actor.sprite,
+                            size: 136 * actor.scale,
+                            flipped: actor.isFlipped
+                        )
+                        .rotationEffect(.degrees(actor.rotationDegrees))
+                        .shadow(color: .black.opacity(0.32), radius: 10, x: 0, y: 5)
+                    }
+                    .position(
+                        x: actor.x * geo.size.width,
+                        y: actor.y * geo.size.height
+                    )
+                    .zIndex(actor.zIndex)
+                    .animation(.easeInOut(duration: 0.18), value: actor.x)
+                    .animation(.easeInOut(duration: 0.18), value: actor.y)
+                    .animation(.easeInOut(duration: 0.16), value: actor.scale)
                 }
-                Button("Poke (adds another)") {
-                    onPoke()
-                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .padding(10)
-        .scaleEffect(appeared ? 1.0 : 0.25)
-        .opacity(appeared ? 1.0 : 0.0)
-        .onAppear {
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.62)) {
-                appeared = true
-            }
-            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
-                sway = true
-            }
-        }
+        .ignoresSafeArea()
     }
 }
 

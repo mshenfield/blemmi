@@ -2,104 +2,154 @@ import XCTest
 @testable import BlemmiCore
 
 final class EscalationEngineTests: XCTestCase {
-    func testFullEscalationProgressionAndInstantRecovery() {
+    func testChillIdleFramesAnimateAndRotateDuringCalmFocus() {
         var engine = EscalationEngine()
-        let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "reddit.com")
+        var seenSprites = Set<CharacterID>()
+
+        for _ in 0..<50 {
+            engine.tick(evaluation: .allowed)
+            for _ in 0..<4 {
+                engine.stepAnimation(dt: 0.25)
+                seenSprites.insert(engine.cornerCharacter)
+            }
+        }
 
         XCTAssertEqual(engine.tier, .calm)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
-        XCTAssertTrue(engine.spawnedFigures.isEmpty)
-
-        // 1s -> warning (Blemmi watching with club & buckler)
-        let cue1 = engine.tick(evaluation: .distracted(reason: reason))
-        XCTAssertTrue(cue1)
-        XCTAssertEqual(engine.tier, .warning)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiWatching)
-        XCTAssertNotNil(engine.cornerMessage)
-        XCTAssertEqual(engine.totalDistractionEpisodes, 1)
-
-        // Advance to 5s -> admonition (candle-snuffer Blemmi + pointing Blemmi)
-        for _ in 2...5 {
-            engine.tick(evaluation: .distracted(reason: reason))
-        }
-        XCTAssertEqual(engine.tier, .admonition)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiTorch)
-        XCTAssertEqual(engine.spawnedFigures.count, 1)
-        XCTAssertEqual(engine.spawnedFigures[0].character, .blemmiPointing)
-        XCTAssertEqual(engine.totalDistractionEpisodes, 1)
-
-        // Advance to 12s -> multiplying (charging Blemmi + Cathedral Gargoyle + more Blemmyes)
-        for _ in 6...12 {
-            engine.tick(evaluation: .distracted(reason: reason))
-        }
-        XCTAssertEqual(engine.tier, .multiplying)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiCharging)
-        XCTAssertGreaterThanOrEqual(engine.spawnedFigures.count, 3)
-        XCTAssertEqual(engine.spawnedFigures[1].character, .gargoyle)
-
-        // Advance to 25s -> siege
-        for _ in 13...25 {
-            engine.tick(evaluation: .distracted(reason: reason))
-        }
-        XCTAssertEqual(engine.tier, .siege)
-        XCTAssertGreaterThanOrEqual(engine.spawnedFigures.count, 7)
-
-        // Return to allowed app -> instant swarm dismissal & approving blemmiDone
-        let recoveryCue = engine.tick(evaluation: .allowed)
-        XCTAssertFalse(recoveryCue)
-        XCTAssertEqual(engine.tier, .calm)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiDone)
-        XCTAssertTrue(engine.spawnedFigures.isEmpty)
-        XCTAssertNotNil(engine.cornerMessage)
-
-        // Recovery clears after 3 calm ticks back to blemmiWorking
-        engine.tick(evaluation: .allowed)
-        engine.tick(evaluation: .allowed)
-        engine.tick(evaluation: .allowed)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
-        XCTAssertNil(engine.cornerMessage)
+        XCTAssertTrue(seenSprites.contains(.blemmiWorking))
+        XCTAssertTrue(seenSprites.contains(.blemmiWorkingFlip))
+        XCTAssertTrue(seenSprites.contains(.blemmiTwirling))
+        XCTAssertTrue(seenSprites.contains(.blemmiClubSwing))
+        XCTAssertTrue(seenSprites.contains(.blemmiCup))
+        XCTAssertTrue(seenSprites.contains(.blemmiCupSip))
     }
 
-    func testPokeMultipliesBlemmyesUpToMaximumCap() {
-        var engine = EscalationEngine()
+    func testAllFourScenariosProduceExpectedChoreographedActors() {
+        let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "x.com")
+
+        // 1. Pyramid builds 6 stacked Blemmis + Angel onlooker
+        var pyr = EscalationEngine()
+        pyr.preferredScenario = .pyramid
+        for _ in 0..<12 {
+            pyr.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<4 { pyr.stepAnimation(dt: 0.25) }
+        }
+        XCTAssertGreaterThanOrEqual(pyr.stageActors.count, 6)
+        XCTAssertTrue(pyr.stageActors.contains { $0.sprite == .blemmiBrace })
+
+        // 2. Bud & Catch throws baby, grows, buds, and plays catch
+        var catchEngine = EscalationEngine()
+        catchEngine.preferredScenario = .budAndCatch
+        var sawBud = false
+        var sawThrow = false
+        var sawBaby = false
+        for _ in 0..<14 {
+            catchEngine.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<4 {
+                catchEngine.stepAnimation(dt: 0.25)
+                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiBud1 || $0.sprite == .blemmiBud2 }) { sawBud = true }
+                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiThrow }) { sawThrow = true }
+                if catchEngine.stageActors.contains(where: { $0.sprite == .blemmiBaby }) { sawBaby = true }
+            }
+        }
+        XCTAssertTrue(sawBud)
+        XCTAssertTrue(sawThrow)
+        XCTAssertTrue(sawBaby)
+
+        // 3. Bud & Swallow grows giant in the middle of the window
+        var swallow = EscalationEngine()
+        swallow.preferredScenario = .budAndSwallow
+        var maxScale = 0.0
+        var sawGulp = false
+        for _ in 0..<16 {
+            swallow.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<4 {
+                swallow.stepAnimation(dt: 0.25)
+                for actor in swallow.stageActors {
+                    maxScale = max(maxScale, actor.scale)
+                    if actor.sprite == .blemmiGulp1 || actor.sprite == .blemmiGulp2 {
+                        sawGulp = true
+                    }
+                }
+            }
+        }
+        XCTAssertTrue(sawGulp)
+        XCTAssertGreaterThan(maxScale, 1.5, "Swallowing baby Blemmis should grow the center Blemmi large")
+
+        // 4. Angel Drop descends from top and places Blemmis along bottom
+        var angel = EscalationEngine()
+        angel.preferredScenario = .angelDrop
+        var sawAngel = false
+        var sawBottomBlemmi = false
+        for _ in 0..<10 {
+            angel.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<4 {
+                angel.stepAnimation(dt: 0.25)
+                if angel.stageActors.contains(where: { $0.sprite == .angelCarry1 || $0.sprite == .angelCarry2 }) {
+                    sawAngel = true
+                }
+                if angel.stageActors.contains(where: { $0.sprite.kind == .blemmye && $0.y >= 0.80 }) {
+                    sawBottomBlemmi = true
+                }
+            }
+        }
+        XCTAssertTrue(sawAngel)
+        XCTAssertTrue(sawBottomBlemmi)
+    }
+
+    func testAllThreeExitChoreographiesPlayAndClearCleanly() {
         let reason = DistractionReason.disallowedApp(appName: "Discord")
 
-        XCTAssertNil(engine.pokeFigure())
+        for exitMode in ExitChoreography.allCases {
+            var engine = EscalationEngine()
+            engine.preferredScenario = .pyramid
+            engine.preferredExit = exitMode
 
-        engine.tick(evaluation: .distracted(reason: reason))
-        let spawned = engine.pokeFigure()
-        XCTAssertNotNil(spawned)
-        XCTAssertEqual(spawned?.character.kind, .blemmye)
-        XCTAssertEqual(engine.spawnedFigures.count, 1)
-        XCTAssertEqual(engine.cornerCharacter, .blemmiCharging)
+            for _ in 0..<8 {
+                engine.tick(evaluation: .distracted(reason: reason))
+                for _ in 0..<4 { engine.stepAnimation(dt: 0.25) }
+            }
+            XCTAssertFalse(engine.stageActors.isEmpty)
 
-        for _ in 0..<30 {
-            _ = engine.pokeFigure()
+            // Return to task -> begins chosen exit choreography
+            engine.tick(evaluation: .allowed)
+            XCTAssertEqual(engine.activeExit, exitMode)
+            XCTAssertTrue(engine.isExiting)
+
+            var sawExpectedExitSprite = false
+            for _ in 0..<14 {
+                engine.stepAnimation(dt: 0.25)
+                switch exitMode {
+                case .cartwheelOff:
+                    if engine.stageActors.contains(where: { $0.sprite == .blemmiCartwheel1 || $0.sprite == .blemmiCartwheel2 }) {
+                        sawExpectedExitSprite = true
+                    }
+                case .angelCarryOff:
+                    if engine.stageActors.contains(where: { $0.sprite == .angelCarry1 || $0.sprite == .angelCarry2 }) {
+                        sawExpectedExitSprite = true
+                    }
+                case .swallowChain:
+                    if engine.stageActors.contains(where: { $0.sprite == .blemmiGulp1 || $0.sprite == .blemmiGulp2 }) {
+                        sawExpectedExitSprite = true
+                    }
+                }
+            }
+
+            XCTAssertTrue(sawExpectedExitSprite, "Exit \(exitMode) did not display its expected animation frames")
+            XCTAssertFalse(engine.isExiting, "Exit \(exitMode) should finish after exitDurationSeconds")
+            XCTAssertTrue(engine.stageActors.isEmpty, "Stage actors should clear after \(exitMode)")
         }
-        XCTAssertEqual(engine.spawnedFigures.count, EscalationEngine.maxSwarmFigures)
-        XCTAssertNil(engine.pokeFigure())
     }
 
-    func testChillIdlePosesRotateDuringCalmFocus() {
+    func testPokeAddsExtraBlemmiUpToCap() {
         var engine = EscalationEngine()
-        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
+        engine.tick(evaluation: .distracted(reason: .disallowedApp(appName: "Slack")))
 
-        // Advance through 1st rotation window -> spinning club
-        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
-            engine.tick(evaluation: .allowed)
+        var added = 0
+        for _ in 0..<12 {
+            if engine.pokeFigure() != nil {
+                added += 1
+            }
         }
-        XCTAssertEqual(engine.cornerCharacter, .blemmiTwirling)
-
-        // Advance through 2nd rotation window -> sipping cup
-        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
-            engine.tick(evaluation: .allowed)
-        }
-        XCTAssertEqual(engine.cornerCharacter, .blemmiCup)
-
-        // Advance through 3rd rotation window -> cycles back to writing
-        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
-            engine.tick(evaluation: .allowed)
-        }
-        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
+        XCTAssertEqual(added, EscalationEngine.maxPokeActors)
     }
 }
