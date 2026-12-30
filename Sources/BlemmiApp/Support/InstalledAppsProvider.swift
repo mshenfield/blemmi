@@ -2,7 +2,7 @@ import AppKit
 import BlemmiCore
 
 /// Represents a macOS application selectable in the allowlist picker.
-struct DiscoveredApp: Identifiable, Hashable {
+struct DiscoveredApp: Identifiable, Hashable, Sendable {
     let bundleID: String
     let name: String
     let bundleURL: URL
@@ -14,6 +14,7 @@ struct DiscoveredApp: Identifiable, Hashable {
         AllowedApp(bundleID: bundleID, name: name)
     }
 
+    @MainActor
     var icon: NSImage {
         NSWorkspace.shared.icon(forFile: bundleURL.path)
     }

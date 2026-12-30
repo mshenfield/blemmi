@@ -1,6 +1,7 @@
 import SwiftUI
 import BlemmiCore
 
+@MainActor
 struct ActiveSessionView: View {
     @Bindable var appState: AppState
 
@@ -97,6 +98,7 @@ struct ActiveSessionView: View {
     }
 }
 
+@MainActor
 private struct StatCell: View {
     let title: String
     let value: String

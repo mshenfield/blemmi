@@ -2,6 +2,7 @@ import SwiftUI
 import BlemmiCore
 
 /// Parchment speech bubble styled after medieval marginalia captions.
+@MainActor
 struct SpeechBubbleView: View {
     let text: String
     var urgent: Bool = false
@@ -31,6 +32,7 @@ struct SpeechBubbleView: View {
 }
 
 /// Floating corner companion (Blemmi) that works calmly beside you or scolds when distracted.
+@MainActor
 struct CornerCompanionView: View {
     @Bindable var appState: AppState
     @State private var bobbing = false
@@ -121,11 +123,12 @@ struct CornerCompanionView: View {
     }
 }
 
-/// Floating spawned medieval figure (nun, gargoyle, killer rabbit, snail-monk, angry Blemmi).
+/// Floating spawned medieval figure (Blemmi, gargoyle, or bestiary monster).
+@MainActor
 struct SwarmFigureView: View {
     let figure: SpawnedFigure
-    let onPoke: () -> Void
-    let onReturn: () -> Void
+    let onPoke: @MainActor () -> Void
+    let onReturn: @MainActor () -> Void
 
     @State private var appeared = false
     @State private var sway = false
@@ -169,6 +172,7 @@ struct SwarmFigureView: View {
 }
 
 /// Full-screen click-through vignette dimming ("flips your lights" / cloister twilight).
+@MainActor
 struct CloisterDimmerView: View {
     let opacity: Double
 

@@ -4,28 +4,32 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Blemmi"
 BUNDLE_ID="com.blemmi.app"
-VERSION="${BLEMMI_VERSION:-1.0.0}"
+VERSION="${BLEMMI_VERSION:-1.1.2}"
 BUILD_DIR="${ROOT_DIR}/dist"
 APP_BUNDLE="${BUILD_DIR}/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS}/MacOS"
 RESOURCES_DIR="${CONTENTS}/Resources"
 
-echo "==> Building ${APP_NAME} v${VERSION} (Universal arm64 + x86_64)..."
 cd "${ROOT_DIR}"
 
 if [[ "${BLEMMI_SINGLE_ARCH:-0}" == "1" ]]; then
-    swift build -c release
-    BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
-    RESOURCE_BUNDLE="$(swift build -c release --show-bin-path)/Blemmi_BlemmiApp.bundle"
+    echo "==> Building ${APP_NAME} v${VERSION} (native arch)..."
+    swift build -c release --product "${APP_NAME}"
+    BIN_DIR="$(swift build -c release --product "${APP_NAME}" --show-bin-path 2>/dev/null)"
+    BIN_PATH="${BIN_DIR}/${APP_NAME}"
+    RESOURCE_BUNDLE="${BIN_DIR}/Blemmi_BlemmiApp.bundle"
     mkdir -p "${BUILD_DIR}"
     cp "${BIN_PATH}" "${BUILD_DIR}/${APP_NAME}-universal"
 else
-    swift build -c release --arch arm64
-    swift build -c release --arch x86_64
-    ARM_BIN="${ROOT_DIR}/.build/arm64-apple-macosx/release/${APP_NAME}"
-    X86_BIN="${ROOT_DIR}/.build/x86_64-apple-macosx/release/${APP_NAME}"
-    RESOURCE_BUNDLE="${ROOT_DIR}/.build/arm64-apple-macosx/release/Blemmi_BlemmiApp.bundle"
+    echo "==> Building ${APP_NAME} v${VERSION} (Universal arm64 + x86_64)..."
+    swift build -c release --arch arm64 --product "${APP_NAME}"
+    swift build -c release --arch x86_64 --product "${APP_NAME}"
+    ARM_DIR="$(swift build -c release --arch arm64 --product "${APP_NAME}" --show-bin-path 2>/dev/null)"
+    X86_DIR="$(swift build -c release --arch x86_64 --product "${APP_NAME}" --show-bin-path 2>/dev/null)"
+    ARM_BIN="${ARM_DIR}/${APP_NAME}"
+    X86_BIN="${X86_DIR}/${APP_NAME}"
+    RESOURCE_BUNDLE="${ARM_DIR}/Blemmi_BlemmiApp.bundle"
     mkdir -p "${BUILD_DIR}"
     lipo -create -output "${BUILD_DIR}/${APP_NAME}-universal" "${ARM_BIN}" "${X86_BIN}"
 fi
@@ -46,7 +50,7 @@ fi
 
 # Generate AppIcon.icns from Assets/AppIcon.png
 ICON_SRC="${ROOT_DIR}/Assets/AppIcon.png"
-if [[ -f "${ICON_SRC}" ]]; then
+if [[ -f "${ICON_SRC}" ]] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
     echo "==> Generating AppIcon.icns..."
     ICONSET_DIR="${BUILD_DIR}/AppIcon.iconset"
     rm -rf "${ICONSET_DIR}"

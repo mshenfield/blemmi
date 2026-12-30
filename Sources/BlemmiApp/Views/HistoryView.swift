@@ -1,6 +1,7 @@
 import SwiftUI
 import BlemmiCore
 
+@MainActor
 struct HistoryView: View {
     @Bindable var appState: AppState
 
@@ -83,6 +84,7 @@ struct HistoryView: View {
     }
 }
 
+@MainActor
 private struct SummaryBox: View {
     let label: String
     let value: String

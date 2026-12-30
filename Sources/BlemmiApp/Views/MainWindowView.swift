@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum MainTab: String, CaseIterable, Identifiable {
+enum MainTab: String, CaseIterable, Identifiable, Sendable {
     case focus = "Focus"
     case ledger = "Ledger"
     case cast = "Cast & Help"
@@ -8,6 +8,7 @@ enum MainTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+@MainActor
 struct MainWindowView: View {
     @Bindable var appState: AppState
     @State private var selectedTab: MainTab = .focus

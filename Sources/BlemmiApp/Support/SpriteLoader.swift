@@ -50,6 +50,7 @@ final class SpriteLoader {
 }
 
 /// Reusable SwiftUI view rendering a medieval character sprite cleanly.
+@MainActor
 struct CharacterSpriteView: View {
     let character: CharacterID
     var size: CGFloat = 120

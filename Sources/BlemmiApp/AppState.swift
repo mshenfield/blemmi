@@ -46,8 +46,8 @@ final class AppState {
     private let monitor = WorkspaceMonitor()
     private let historyStore: SessionHistoryStore
     let overlayCoordinator = OverlayCoordinator()
-    private var tickTimer: Timer?
-    private var previewTimer: Timer?
+    private var tickTask: Task<Void, Never>?
+    private var previewTask: Task<Void, Never>?
     private var vowNoticeClearTask: Task<Void, Never>?
 
     init(historyStore: SessionHistoryStore = SessionHistoryStore()) {
@@ -248,22 +248,26 @@ final class AppState {
 
         // Step faster (every 0.65s = +2 escalation seconds) so all tiers & cast show quickly.
         let sampleReason = DistractionReason.disallowedSite(appName: "Browser", domain: "distraction.example")
-        previewTimer?.invalidate()
-        previewTimer = Timer.scheduledTimer(withTimeInterval: 0.65, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.isPreviewRunning else { return }
+        previewTask?.cancel()
+
+        // Trigger first warning tick immediately
+        _ = escalation.tick(evaluation: .distracted(reason: sampleReason))
+        SoundEffects.play(for: escalation.tier, enabled: playSounds)
+        overlayCoordinator.syncOverlays(from: self)
+
+        previewTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(650))
+                guard !Task.isCancelled, let self, self.isPreviewRunning else { break }
                 self.previewSecondsElapsed += 2
                 if self.previewSecondsElapsed > 30 {
                     // Show recovery moment then stop
                     self.escalation.tick(evaluation: .allowed)
                     self.overlayCoordinator.syncOverlays(from: self)
-                    self.previewTimer?.invalidate()
-                    self.previewTimer = nil
-                    Task { @MainActor [weak self] in
-                        try? await Task.sleep(for: .milliseconds(1400))
-                        self?.stopPreview()
-                    }
-                    return
+                    try? await Task.sleep(for: .milliseconds(1400))
+                    guard !Task.isCancelled else { break }
+                    self.stopPreview()
+                    break
                 }
                 let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))
                 if cue {
@@ -272,15 +276,11 @@ final class AppState {
                 self.overlayCoordinator.syncOverlays(from: self)
             }
         }
-        // Trigger first warning tick immediately
-        _ = escalation.tick(evaluation: .distracted(reason: sampleReason))
-        SoundEffects.play(for: escalation.tier, enabled: playSounds)
-        overlayCoordinator.syncOverlays(from: self)
     }
 
     func stopPreview() {
-        previewTimer?.invalidate()
-        previewTimer = nil
+        previewTask?.cancel()
+        previewTask = nil
         if isPreviewRunning {
             isPreviewRunning = false
             escalation.reset()
@@ -311,10 +311,12 @@ final class AppState {
     // MARK: - Private Monitoring Loop
 
     private func startTickTimer() {
-        tickTimer?.invalidate()
-        tickTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.handleSecondTick()
+        tickTask?.cancel()
+        tickTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { break }
+                self.handleSecondTick()
             }
         }
     }
@@ -364,8 +366,8 @@ final class AppState {
     }
 
     private func teardownSession() {
-        tickTimer?.invalidate()
-        tickTimer = nil
+        tickTask?.cancel()
+        tickTask = nil
         monitor.stopObservingAppSwitches()
         isSessionActive = false
         activeConfig = nil

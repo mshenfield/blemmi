@@ -1,6 +1,7 @@
 import SwiftUI
 import BlemmiCore
 
+@MainActor
 struct CastAndHelpView: View {
     @Bindable var appState: AppState
     @State private var permissionMessage: String?
@@ -94,6 +95,7 @@ struct CastAndHelpView: View {
     }
 }
 
+@MainActor
 private struct HelpRow: View {
     let key: String
     let value: String

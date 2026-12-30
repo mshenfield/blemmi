@@ -8,14 +8,14 @@ final class WorkspaceMonitor {
     private var appSwitchObserver: NSObjectProtocol?
     private(set) var lastKnownAutomationDenied: Bool = false
 
-    func startObservingAppSwitches(onSwitch: @escaping @MainActor () -> Void) {
+    func startObservingAppSwitches(onSwitch: @escaping @MainActor @Sendable () -> Void) {
         stopObservingAppSwitches()
         appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
             queue: .main
         ) { _ in
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 onSwitch()
             }
         }

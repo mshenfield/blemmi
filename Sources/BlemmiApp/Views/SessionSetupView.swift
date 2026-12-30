@@ -1,6 +1,7 @@
 import SwiftUI
 import BlemmiCore
 
+@MainActor
 struct SessionSetupView: View {
     @Bindable var appState: AppState
     @State private var appSearch: String = ""
@@ -179,8 +180,8 @@ struct SessionSetupView: View {
                                 TextField("domain.com (e.g. docs.google.com)", text: $domainInput)
                                     .textFieldStyle(.roundedBorder)
                                     .controlSize(.small)
-                                    .onSubmit(submitDomain)
-                                Button("Add", action: submitDomain)
+                                    .onSubmit { submitDomain() }
+                                Button("Add") { submitDomain() }
                                     .controlSize(.small)
                             }
 
@@ -275,9 +276,10 @@ struct SessionSetupView: View {
 }
 
 /// Simple wrapping tag layout for domain chips.
+@MainActor
 struct FlowTagsView<Item: Hashable, Content: View>: View {
     let items: [Item]
-    @ViewBuilder let content: (Item) -> Content
+    @ViewBuilder let content: @MainActor (Item) -> Content
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {

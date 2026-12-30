@@ -1,6 +1,8 @@
+import AppKit
 import SwiftUI
 import BlemmiCore
 
+@MainActor
 struct MenuBarView: View {
     @Bindable var appState: AppState
     @Environment(\.openWindow) private var openWindow
