@@ -40,6 +40,12 @@ Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
 - **Carmelite Sister** — brown scapular, white guimpe and mantle
 - **Dominican Sister** — white tunic and scapular, black cappa
 
+## Privacy
+
+- 100% local. No network calls, no cloud sync, no accounts, no analytics, no telemetry.
+- Active browser tab URLs are read in memory only during an active session (and only if you list allowed sites) and immediately discarded—never logged or saved.
+- Optional local session ledger is stored with owner-only permissions (`0600`) at `~/Library/Application Support/Blemmi/history.json` and can be disabled or cleared in-app.
+
 ## Build from source
 
 ```bash

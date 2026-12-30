@@ -1,38 +1,49 @@
 // swift-tools-version: 5.10
 import PackageDescription
 
+var products: [Product] = [
+    .library(
+        name: "BlemmiCore",
+        targets: ["BlemmiCore"]
+    )
+]
+
+var targets: [Target] = [
+    .target(
+        name: "BlemmiCore",
+        path: "Sources/BlemmiCore"
+    ),
+    .testTarget(
+        name: "BlemmiCoreTests",
+        dependencies: ["BlemmiCore"],
+        path: "Tests/BlemmiCoreTests"
+    )
+]
+
+#if os(macOS)
+products.append(
+    .executable(
+        name: "Blemmi",
+        targets: ["BlemmiApp"]
+    )
+)
+targets.append(
+    .executableTarget(
+        name: "BlemmiApp",
+        dependencies: ["BlemmiCore"],
+        path: "Sources/BlemmiApp",
+        resources: [
+            .copy("Resources/Sprites")
+        ]
+    )
+)
+#endif
+
 let package = Package(
     name: "Blemmi",
     platforms: [
         .macOS(.v14)
     ],
-    products: [
-        .library(
-            name: "BlemmiCore",
-            targets: ["BlemmiCore"]
-        ),
-        .executable(
-            name: "Blemmi",
-            targets: ["BlemmiApp"]
-        )
-    ],
-    targets: [
-        .target(
-            name: "BlemmiCore",
-            path: "Sources/BlemmiCore"
-        ),
-        .executableTarget(
-            name: "BlemmiApp",
-            dependencies: ["BlemmiCore"],
-            path: "Sources/BlemmiApp",
-            resources: [
-                .copy("Resources/Sprites")
-            ]
-        ),
-        .testTarget(
-            name: "BlemmiCoreTests",
-            dependencies: ["BlemmiCore"],
-            path: "Tests/BlemmiCoreTests"
-        )
-    ]
+    products: products,
+    targets: targets
 )

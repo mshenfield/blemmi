@@ -16,6 +16,7 @@ final class AppState {
     var strictness: StrictnessMode = .normal
     var playSounds: Bool = true
     var dimScreenOnDistraction: Bool = true
+    var saveSessionHistory: Bool = true
 
     // MARK: - Discovered System Apps
     var discoveredApps: [DiscoveredApp] = []
@@ -28,7 +29,7 @@ final class AppState {
     var focusedSeconds: Int = 0
     var distractedSeconds: Int = 0
     var lastEvaluation: EvaluationResult = .allowed
-    var lastActiveContext: ActiveContext?
+    var lastActiveApp: AllowedApp?
     var vowNotice: String?
 
     // MARK: - Escalation & Preview State
@@ -174,7 +175,7 @@ final class AppState {
         }
 
         let completedFull = remainingSeconds <= 0
-        if let config = activeConfig, let started = sessionStartedAt {
+        if saveSessionHistory, let config = activeConfig, let started = sessionStartedAt {
             let record = SessionRecord(
                 task: config.task,
                 startedAt: started,
@@ -205,8 +206,7 @@ final class AppState {
             flashVowNotice()
             return
         }
-        guard let ctx = lastActiveContext else { return }
-        let app = AllowedApp(bundleID: ctx.bundleID, name: ctx.appName)
+        guard let app = lastActiveApp else { return }
         if !config.allowedApps.contains(app) {
             config.allowedApps.append(app)
             activeConfig = config
@@ -329,7 +329,7 @@ final class AppState {
 
         let needsBrowserURL = !config.allowAllSitesInAllowedBrowsers && !config.allowedDomains.isEmpty
         if let context = monitor.captureActiveContext(shouldInspectBrowserURL: needsBrowserURL) {
-            lastActiveContext = context
+            lastActiveApp = AllowedApp(bundleID: context.bundleID, name: context.appName)
             automationPermissionWarning = monitor.lastKnownAutomationDenied
             let evaluation = evaluator.evaluate(context: context, config: config)
             lastEvaluation = evaluation
@@ -352,7 +352,7 @@ final class AppState {
         guard isSessionActive, let config = activeConfig else { return }
         let needsBrowserURL = !config.allowAllSitesInAllowedBrowsers && !config.allowedDomains.isEmpty
         if let context = monitor.captureActiveContext(shouldInspectBrowserURL: needsBrowserURL) {
-            lastActiveContext = context
+            lastActiveApp = AllowedApp(bundleID: context.bundleID, name: context.appName)
             let evaluation = evaluator.evaluate(context: context, config: config)
             lastEvaluation = evaluation
             if !evaluation.isDistracted && escalation.tier != .calm {
@@ -369,14 +369,15 @@ final class AppState {
         isSessionActive = false
         activeConfig = nil
         sessionStartedAt = nil
+        lastActiveApp = nil
         lastEvaluation = .allowed
         escalation.reset()
         overlayCoordinator.hideAll()
     }
 
-    // MARK: - Lightweight Draft Persistence
+    // MARK: - Lightweight Local-Only Draft Persistence
 
-    private func saveDraftPreferences() {
+    func saveDraftPreferences() {
         let ud = UserDefaults.standard
         ud.set(draftDurationMinutes, forKey: "blemmi.draftDurationMinutes")
         ud.set(allowedDomains, forKey: "blemmi.allowedDomains")
@@ -384,6 +385,7 @@ final class AppState {
         ud.set(strictness.rawValue, forKey: "blemmi.strictness")
         ud.set(playSounds, forKey: "blemmi.playSounds")
         ud.set(dimScreenOnDistraction, forKey: "blemmi.dimScreen")
+        ud.set(saveSessionHistory, forKey: "blemmi.saveSessionHistory")
         if let encodedApps = try? JSONEncoder().encode(selectedApps) {
             ud.set(encodedApps, forKey: "blemmi.selectedApps")
         }
@@ -408,6 +410,9 @@ final class AppState {
         }
         if ud.object(forKey: "blemmi.dimScreen") != nil {
             dimScreenOnDistraction = ud.bool(forKey: "blemmi.dimScreen")
+        }
+        if ud.object(forKey: "blemmi.saveSessionHistory") != nil {
+            saveSessionHistory = ud.bool(forKey: "blemmi.saveSessionHistory")
         }
         if let data = ud.data(forKey: "blemmi.selectedApps"),
            let apps = try? JSONDecoder().decode([AllowedApp].self, from: data) {

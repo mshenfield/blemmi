@@ -62,6 +62,14 @@ struct CastAndHelpView: View {
                     HelpRow(key: "Poking", value: "Clicking a figure spawns another. Return to an allowed app to dismiss them.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")
+                    HelpRow(key: "Privacy", value: "100% local. No network calls, no cloud, no analytics. Tab URLs are checked in memory during sessions only and never saved.")
+
+                    Toggle("Save session ledger locally", isOn: $appState.saveSessionHistory)
+                        .font(.system(size: 11))
+                        .padding(.top, 2)
+                        .onChange(of: appState.saveSessionHistory) { _, _ in
+                            appState.saveDraftPreferences()
+                        }
 
                     HStack(spacing: 10) {
                         Button("Check browser permission") {

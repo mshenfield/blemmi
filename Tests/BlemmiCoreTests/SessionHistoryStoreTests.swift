@@ -37,6 +37,11 @@ final class SessionHistoryStoreTests: XCTestCase {
         try store.append(first)
         try store.append(second)
 
+        // Verify local history file uses owner-only 0600 permissions
+        let attrs = try FileManager.default.attributesOfItem(atPath: store.fileURL.path)
+        let posix = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        XCTAssertEqual(posix, 0o600)
+
         let loaded = store.load()
         XCTAssertEqual(loaded.count, 2)
         XCTAssertEqual(loaded[0].task, "Fix bug")
@@ -53,5 +58,31 @@ final class SessionHistoryStoreTests: XCTestCase {
 
         try store.clear()
         XCTAssertTrue(store.load().isEmpty)
+    }
+
+    func testSourceCodeContainsNoCloudOrNetworkCalls() throws {
+        let testFileURL = URL(fileURLWithPath: #filePath)
+        let repoRoot = testFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let sourcesDir = repoRoot.appendingPathComponent("Sources")
+
+        let forbiddenTokens = ["URLSession", "NSUbiquitousKeyValueStore", "CloudKit", "CKContainer", "NWConnection"]
+        let enumerator = FileManager.default.enumerator(at: sourcesDir, includingPropertiesForKeys: nil)
+        var checkedSwiftFiles = 0
+
+        while let fileURL = enumerator?.nextObject() as? URL {
+            guard fileURL.pathExtension == "swift" else { continue }
+            checkedSwiftFiles += 1
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            for token in forbiddenTokens {
+                XCTAssertFalse(
+                    content.contains(token),
+                    "Unexpected cloud/network token '\(token)' found in \(fileURL.lastPathComponent)"
+                )
+            }
+        }
+        XCTAssertGreaterThan(checkedSwiftFiles, 0)
     }
 }
