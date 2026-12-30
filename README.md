@@ -29,18 +29,18 @@ Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
 
 1. **Task**: write one thing.
 2. **Allowlist**: check the apps you need. Optionally list allowed domains (supports Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion).
-3. **Focus**: Blemmi sits quietly in the corner writing on a scroll. Wander off-task and escalation starts:
-   - `1s`: Blemmi watches with club and vermilion buckler.
-   - `5s`: Candle-snuffer Blemmi dims the lights; admonishing Blemmi points you back.
-   - `12s`: Blemmyes multiply; the Cathedral Gargoyle and bestiary monsters arrive. Clicking a figure spawns another Blemmi.
-   - `22s`: Full bestiary siege.
-   - Switch back to an allowed app and they vanish; Blemmi nods with a laurel sprig.
+3. **Focus**: Blemmi hangs out quietly in the corner (writing on a scroll, spinning its club, sipping a warm cup). Wander off-task and escalation starts:
+   - `1s`: Blemmi watches with club and medieval shield (`"hrrm. oi."`).
+   - `5s`: Candle-snuffer Blemmi dims the lights (`"pffft."`); pointing Blemmi waves you back (`"thataway."`).
+   - `12s`: Blemmyes multiply (`"blm blm."`); the Cathedral Gargoyle and bestiary monsters chime in. Clicking a figure spawns another Blemmi.
+   - `22s`: Full bestiary chorus.
+   - Switch back to an allowed app and they scatter; Blemmi nods with a laurel sprig (`"mhm. aye."`).
 
 **Strict (Vow) mode** prevents ending early or quitting (`Cmd+Q`) until the timer ends (`Option+Cmd+Q` overrides in emergencies).
 
 ## Cast
 
-- **Blemmi** — 6 continuous High Gothic poses (working, watching, admonishing, lights out, multiplying, complete)
+- **Blemmi** — 8 continuous High Gothic poses (writing, spinning club, sipping cup, done, watching, pointing, lights out, multiplying)
 - **Cathedral Gargoyle** — carved limestone, blank stone eyes
 - **Sciapod** — one-legged monopod under its giant foot
 - **Cynocephalus** — hound-headed medieval pilgrim with staff

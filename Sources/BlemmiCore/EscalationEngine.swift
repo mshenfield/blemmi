@@ -2,15 +2,15 @@ import Foundation
 
 /// Escalation tiers when the user lingers on a distracting app or website.
 public enum EscalationTier: Int, Codable, Comparable, Sendable {
-    /// On-task. Calm Blemmi sits quietly writing in the corner.
+    /// On-task. Calm Blemmi hangs out in the corner (writing, spinning club, sipping cup).
     case calm = 0
-    /// 1-4s off-task. Blemmi grabs club & red buckler and stares.
+    /// 1-4s off-task. Blemmi grabs club & medieval shield and grumbles.
     case warning = 1
     /// 5-11s off-task. Candle-snuffer Blemmi dims the lights; pointing Blemmi & Gargoyle arrive.
     case admonition = 2
     /// 12-21s off-task. Blemmyes multiply across the screen with medieval monsters.
     case multiplying = 3
-    /// 22s+ off-task. Full Bestiary Siege: heavy twilight + crowded Blemmye & monster swarm.
+    /// 22s+ off-task. Full Bestiary Siege: heavy twilight + crowded monster chorus.
     case siege = 4
 
     public static func < (lhs: EscalationTier, rhs: EscalationTier) -> Bool {
@@ -72,12 +72,15 @@ public struct SpawnedFigure: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Deterministic, testable state machine driving Blemmi's escalating blocking scenarios.
+/// Deterministic, testable state machine driving Blemmi's chill idle loop and escalating monster blocking.
 public struct EscalationEngine: Equatable, Sendable {
     public static let maxSwarmFigures = 14
+    /// How many calm on-task seconds before Blemmi switches chill idle pose (writing -> spinning club -> sipping cup).
+    public static let chillPoseRotationSeconds = 20
 
     public private(set) var tier: EscalationTier = .calm
     public private(set) var distractedStreakSeconds: Int = 0
+    public private(set) var calmStreakSeconds: Int = 0
     public private(set) var cornerCharacter: CharacterID = .blemmiWorking
     public private(set) var cornerMessage: String? = nil
     public private(set) var activeReason: DistractionReason? = nil
@@ -106,22 +109,25 @@ public struct EscalationEngine: Equatable, Sendable {
             tier = .calm
 
             if wasDistracted {
+                calmStreakSeconds = 0
                 cornerCharacter = .blemmiDone
                 cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.returnToTask, seed: stepSeed)
                 recoveryMessageSecondsRemaining = 3
             } else if recoveryMessageSecondsRemaining > 0 {
                 recoveryMessageSecondsRemaining -= 1
                 if recoveryMessageSecondsRemaining == 0 {
-                    cornerCharacter = .blemmiWorking
+                    cornerCharacter = currentChillPose()
                     cornerMessage = nil
                 }
             } else {
-                cornerCharacter = .blemmiWorking
+                calmStreakSeconds += 1
+                cornerCharacter = currentChillPose()
             }
             return false
 
         case .distracted(let reason):
             recoveryMessageSecondsRemaining = 0
+            calmStreakSeconds = 0
             if distractedStreakSeconds == 0 {
                 totalDistractionEpisodes += 1
             }
@@ -134,7 +140,7 @@ public struct EscalationEngine: Equatable, Sendable {
 
             switch newTier {
             case .calm:
-                cornerCharacter = .blemmiWorking
+                cornerCharacter = currentChillPose()
             case .warning:
                 cornerCharacter = .blemmiWatching
                 if previousTier == .calm || distractedStreakSeconds == 3 {
@@ -173,7 +179,7 @@ public struct EscalationEngine: Equatable, Sendable {
     public mutating func pokeFigure() -> SpawnedFigure? {
         guard tier >= .warning else { return nil }
         guard spawnedFigures.count < Self.maxSwarmFigures else {
-            cornerMessage = "no room left."
+            cornerMessage = "full."
             return nil
         }
         stepSeed += 7
@@ -194,6 +200,7 @@ public struct EscalationEngine: Equatable, Sendable {
     public mutating func reset() {
         tier = .calm
         distractedStreakSeconds = 0
+        calmStreakSeconds = 0
         cornerCharacter = .blemmiWorking
         cornerMessage = nil
         activeReason = nil
@@ -210,6 +217,12 @@ public struct EscalationEngine: Equatable, Sendable {
         case 12...21: return .multiplying
         default: return .siege
         }
+    }
+
+    private func currentChillPose() -> CharacterID {
+        let poses = CharacterID.chillIdlePoses
+        let slot = (calmStreakSeconds / Self.chillPoseRotationSeconds) % poses.count
+        return poses[slot]
     }
 
     private func desiredSwarmCount(for tier: EscalationTier, seconds: Int) -> Int {
@@ -231,16 +244,16 @@ public struct EscalationEngine: Equatable, Sendable {
         switch reason {
         case .disallowedApp(let appName):
             if stepSeed % 2 == 0 {
-                return "\(appName.lowercased())? no."
+                return "hrrm. \(appName.lowercased())?"
             }
             return AdmonitionLines.pick(from: CharacterID.blemmiWatching.quips, seed: stepSeed)
         case .disallowedSite(_, let domain):
             if stepSeed % 2 == 0 {
-                return "\(domain)? really?"
+                return "oi. \(domain)?"
             }
             return AdmonitionLines.pick(from: CharacterID.blemmiWatching.quips, seed: stepSeed)
         case .unknownSiteInBrowser:
-            return "wrong tab."
+            return "hrrm. nope."
         }
     }
 
@@ -250,8 +263,6 @@ public struct EscalationEngine: Equatable, Sendable {
         overrideCharacter: CharacterID? = nil,
         overrideCaption: String? = nil
     ) -> SpawnedFigure {
-        // Primarily Blemmi: first admonisher is pointing Blemmi, second is the Cathedral Gargoyle,
-        // followed by a Blemmye-heavy mix with the medieval bestiary monsters.
         let character: CharacterID
         if let overrideCharacter {
             character = overrideCharacter

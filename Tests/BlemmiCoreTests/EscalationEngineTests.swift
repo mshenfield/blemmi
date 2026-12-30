@@ -79,4 +79,27 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertEqual(engine.spawnedFigures.count, EscalationEngine.maxSwarmFigures)
         XCTAssertNil(engine.pokeFigure())
     }
+
+    func testChillIdlePosesRotateDuringCalmFocus() {
+        var engine = EscalationEngine()
+        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
+
+        // Advance through 1st rotation window -> spinning club
+        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
+            engine.tick(evaluation: .allowed)
+        }
+        XCTAssertEqual(engine.cornerCharacter, .blemmiTwirling)
+
+        // Advance through 2nd rotation window -> sipping cup
+        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
+            engine.tick(evaluation: .allowed)
+        }
+        XCTAssertEqual(engine.cornerCharacter, .blemmiCup)
+
+        // Advance through 3rd rotation window -> cycles back to writing
+        for _ in 0..<EscalationEngine.chillPoseRotationSeconds {
+            engine.tick(evaluation: .allowed)
+        }
+        XCTAssertEqual(engine.cornerCharacter, .blemmiWorking)
+    }
 }

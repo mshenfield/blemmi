@@ -18,7 +18,7 @@ struct CastAndHelpView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("The Cast")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                        Text("Blemmi across 6 poses, plus a cathedral gargoyle and medieval bestiary monsters.")
+                        Text("Blemmi (8 chill & blocking poses), plus a cathedral gargoyle and medieval bestiary monsters.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }

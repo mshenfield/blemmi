@@ -3,8 +3,9 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 11)
-        XCTAssertEqual(CharacterID.blemmyePoses.count, 6)
+        XCTAssertEqual(CharacterID.allCases.count, 13)
+        XCTAssertEqual(CharacterID.blemmyePoses.count, 8)
+        XCTAssertEqual(CharacterID.chillIdlePoses.count, 3)
         XCTAssertEqual(CharacterID.monsterPool.count, 5)
 
         for character in CharacterID.allCases {
