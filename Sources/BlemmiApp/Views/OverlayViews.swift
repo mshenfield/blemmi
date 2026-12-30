@@ -53,7 +53,7 @@ struct CornerCompanionView: View {
 
             CharacterSpriteView(
                 character: appState.escalation.cornerCharacter,
-                size: isFurious ? 132 : 118
+                size: 126
             )
             .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
             .onTapGesture {
@@ -114,7 +114,7 @@ struct CornerCompanionView: View {
     }
 }
 
-/// Full-screen transparent click-through stage rendering all choreographed Blemmi scenarios & exits.
+/// Full-screen transparent click-through stage rendering all choreographed Blemmi tactics, candles & exits.
 @MainActor
 struct StageOverlayView: View {
     @Bindable var appState: AppState
@@ -124,18 +124,39 @@ struct StageOverlayView: View {
             ZStack {
                 ForEach(appState.escalation.stageActors) { actor in
                     let animDur = actor.isSnappyStopMotion ? 0.18 : 0.065
+                    let spriteSize = EscalationEngine.baseSpritePoints * actor.scale
                     VStack(spacing: 4) {
                         if let caption = actor.caption {
                             SpeechBubbleView(text: caption, urgent: true)
                         }
-                        CharacterSpriteView(
-                            character: actor.sprite,
-                            size: EscalationEngine.baseSpritePoints * actor.scale,
-                            flipped: actor.isFlipped
-                        )
-                        .rotationEffect(.degrees(actor.rotationDegrees))
-                        .shadow(color: .black.opacity(0.32), radius: 10, x: 0, y: 5)
+                        ZStack {
+                            if actor.hasCandleGlow {
+                                Circle()
+                                    .fill(
+                                        RadialGradient(
+                                            colors: [
+                                                Color(red: 1.0, green: 0.82, blue: 0.40).opacity(0.48),
+                                                Color(red: 0.96, green: 0.62, blue: 0.22).opacity(0.18),
+                                                .clear
+                                            ],
+                                            center: .center,
+                                            startRadius: 4,
+                                            endRadius: spriteSize * 0.85
+                                        )
+                                    )
+                                    .frame(width: spriteSize * 1.7, height: spriteSize * 1.7)
+                                    .offset(y: -spriteSize * 0.16)
+                            }
+                            CharacterSpriteView(
+                                character: actor.sprite,
+                                size: spriteSize,
+                                flipped: actor.isFlipped
+                            )
+                            .rotationEffect(.degrees(actor.rotationDegrees))
+                            .shadow(color: .black.opacity(0.30), radius: 9, x: 0, y: 4)
+                        }
                     }
+                    .opacity(actor.opacity)
                     .position(
                         x: actor.x * geo.size.width + actor.offsetX,
                         y: actor.y * geo.size.height + actor.offsetY
@@ -146,6 +167,7 @@ struct StageOverlayView: View {
                     .animation(.easeInOut(duration: animDur), value: actor.offsetX)
                     .animation(.easeInOut(duration: animDur), value: actor.offsetY)
                     .animation(.easeInOut(duration: animDur), value: actor.scale)
+                    .animation(.easeInOut(duration: 0.25), value: actor.opacity)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)

@@ -39,7 +39,7 @@ struct HistoryView: View {
             if appState.history.isEmpty {
                 Spacer()
                 VStack(spacing: 10) {
-                    CharacterSpriteView(character: .blemmiWorking, size: 88)
+                    CharacterSpriteView(character: .blemmiRead1, size: 88)
                     Text("No sessions yet.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)

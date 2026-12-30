@@ -43,7 +43,7 @@ struct SessionSetupView: View {
             VStack(alignment: .leading, spacing: 18) {
                 // Header
                 HStack(spacing: 14) {
-                    CharacterSpriteView(character: .blemmiWorking, size: 68)
+                    CharacterSpriteView(character: .blemmiRead1, size: 68)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Blemmi")
                             .font(.system(size: 20, weight: .bold, design: .rounded))

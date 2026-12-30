@@ -49,7 +49,7 @@ struct MenuBarView: View {
                 }
             } else {
                 HStack(spacing: 10) {
-                    CharacterSpriteView(character: .blemmiWorking, size: 38)
+                    CharacterSpriteView(character: .blemmiRead1, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Blemmi")
                             .font(.system(size: 13, weight: .bold))

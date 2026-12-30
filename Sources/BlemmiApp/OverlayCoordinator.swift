@@ -47,7 +47,7 @@ final class OverlayCoordinator {
 
         // 2. Dimmer overlay across screens
         let dimEnabled = state.activeConfig?.dimScreenOnDistraction ?? state.dimScreenOnDistraction
-        let dimOpacity = dimEnabled ? state.escalation.tier.dimOpacity : 0.0
+        let dimOpacity = dimEnabled ? state.escalation.effectiveDimOpacity : 0.0
         updateDimmers(opacity: dimOpacity)
 
         // 3. Full-screen transparent choreography stage (click-through so Mac stays usable)

@@ -3,7 +3,7 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 27)
+        XCTAssertEqual(CharacterID.allCases.count, 29)
         for character in CharacterID.allCases {
             XCTAssertFalse(character.displayName.isEmpty)
             XCTAssertFalse(character.note.isEmpty)
@@ -13,21 +13,15 @@ final class CharacterCastTests: XCTestCase {
             }
         }
         let kinds = Set(CharacterID.allCases.map(\.kind))
-        XCTAssertEqual(kinds, [.blemmye, .angel])
+        XCTAssertEqual(kinds, [.blemmye, .angel, .candle])
+        XCTAssertEqual(SeatedActivity.allCases.count, 3)
     }
 
-    func testSeatedIdleIncludesIntermediateTransitionsAndDesynchronizesMultipleActors() {
-        let sequenceSprites = CharacterID.seatedIdleSequence.map(\.sprite)
-        XCTAssertTrue(sequenceSprites.contains(.blemmiSeatedRest))
-        XCTAssertTrue(sequenceSprites.contains(.blemmiReachScroll))
-        XCTAssertTrue(sequenceSprites.contains(.blemmiReachClub))
-        XCTAssertTrue(sequenceSprites.contains(.blemmiReachCup))
-
-        // Verify multiple seated Blemmis with different seeds aren't all synced at the same timestamp
-        let sampleFrames = (1...6).map { seed in
-            CharacterID.seatedIdleFrame(atTime: 2.5, actorSeed: seed * 37)
+    func testDesynchronizedSeatedActorsVaryAcrossSeeds() {
+        let frames = (1...8).map { seed in
+            CharacterID.desynchronizedSeatedFrame(atTime: 3.0, actorSeed: seed * 37)
         }
-        XCTAssertGreaterThan(Set(sampleFrames).count, 2, "Multiple seated Blemmis should be desynchronized")
+        XCTAssertGreaterThan(Set(frames).count, 2, "Multiple seated Blemmis should be desynchronized")
     }
 
     func testAllBundledSpriteFilesExistInRepository() {

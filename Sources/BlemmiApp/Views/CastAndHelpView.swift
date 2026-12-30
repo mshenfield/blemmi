@@ -20,7 +20,7 @@ struct CastAndHelpView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Blemmi & Animations")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                        Text("Real claymation-style frames for Blemmi, plus a carrier Angel.")
+                        Text("Slow, pixel-locked Blemmi animations, flickering candles, and a carrier Angel.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
@@ -94,10 +94,10 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Idle", value: "While focused, Blemmi flips scroll pages, swings its club, and sips its warm cup.")
-                    HelpRow(key: "Scenarios", value: "Off-task triggers rotating routines: Blemmi Pyramid, Throw/Bud & Catch, Bud & Swallow Giant, or Angel Drop.")
-                    HelpRow(key: "Exits", value: "Returning to work dismisses Blemmis via cartwheeling off-screen, Angel carry-away, or swallowing each other.")
-                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted buds off an extra Blemmi.")
+                    HelpRow(key: "Idle", value: "Slowly reads & turns pages, swings its club, or sips its warm cup—switching randomly roughly every 10 minutes.")
+                    HelpRow(key: "Blocking", value: "Off-task triggers rotating tactics: Candlelight Reading (dims screen & conjures glowing candles), Tight Pyramid, or Angel Drop.")
+                    HelpRow(key: "Exits", value: "Returning to work randomly dismisses Blemmis via Cartwheel off-screen or Angel carry-away.")
+                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted adds another Blemmi.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")
                     HelpRow(key: "Privacy", value: "100% local. No network calls, no cloud, no analytics. Tab URLs are checked in memory only and never saved.")
