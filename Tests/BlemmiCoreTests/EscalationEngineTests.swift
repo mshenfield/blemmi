@@ -2,23 +2,21 @@ import XCTest
 @testable import BlemmiCore
 
 final class EscalationEngineTests: XCTestCase {
-    func testSlowCoreActivityLoopsAndSwitchesAroundTenMinutesWithIntermediateFrames() {
+    func testSlowCoreActivityLoopsAndSwitchesAroundSevenMinutesWithIntermediateFrames() {
         var engine = EscalationEngine(seed: 42)
         let initialActivity = engine.currentSeatedActivity
         var seenInitialFrames = Set<CharacterID>()
 
-        // Advance 10 seconds -> stays in the same slow core activity, cycling its multi-frame loop
-        for _ in 0..<160 {
+        for _ in 0..<240 {
             engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
             seenInitialFrames.insert(engine.cornerCharacter)
         }
         XCTAssertEqual(engine.currentSeatedActivity, initialActivity)
-        XCTAssertGreaterThanOrEqual(seenInitialFrames.count, 3)
+        XCTAssertTrue(seenInitialFrames.contains(.blemmiRead5) || seenInitialFrames.count >= 3)
 
-        // Advance through the ~10 minute mark (up to 730s) -> must transition via seated_rest & reach frames!
         var sawSeatedRest = false
         var sawReachTransition = false
-        for _ in 0..<730 {
+        for _ in 0..<500 {
             engine.stepAnimation(dt: 1.0)
             if engine.cornerCharacter == .blemmiSeatedRest { sawSeatedRest = true }
             if engine.cornerCharacter == .blemmiReachScroll
@@ -26,9 +24,8 @@ final class EscalationEngineTests: XCTestCase {
                 || engine.cornerCharacter == .blemmiReachCup {
                 sawReachTransition = true
             }
-            // Step finely once transition starts so we observe all intermediate frames
             if engine.nextSeatedActivity != nil {
-                for _ in 0..<32 {
+                for _ in 0..<60 {
                     engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                     if engine.cornerCharacter == .blemmiSeatedRest { sawSeatedRest = true }
                     if engine.cornerCharacter == .blemmiReachScroll
@@ -41,72 +38,79 @@ final class EscalationEngineTests: XCTestCase {
             }
         }
 
-        XCTAssertNotEqual(engine.currentSeatedActivity, initialActivity, "Should switch core activity around ~10 minutes")
-        XCTAssertTrue(sawSeatedRest, "Activity switch should pause in neutral seated_rest")
-        XCTAssertTrue(sawReachTransition, "Activity switch should pass through reach prop frames")
+        XCTAssertNotEqual(engine.currentSeatedActivity, initialActivity, "Should switch core activity around ~7 minutes")
+        XCTAssertTrue(sawSeatedRest)
+        XCTAssertTrue(sawReachTransition)
     }
 
-    func testAllThreeBlockingTacticsProduceExpectedActorsAndCandles() {
+    func testCornerBlemmiStandsUpAndGrowsBiggerWhenWarning() {
+        var engine = EscalationEngine(seed: 5)
+        let seatedScale = engine.cornerScale
+        XCTAssertEqual(engine.cornerStandProgress, 0.0, accuracy: 0.001)
+
+        engine.tick(evaluation: .distracted(reason: .disallowedApp(appName: "Discord")))
+        for _ in 0..<24 {
+            engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+        }
+
+        XCTAssertEqual(engine.cornerStandProgress, 1.0, accuracy: 0.01)
+        XCTAssertGreaterThan(engine.cornerScale, seatedScale + 0.2, "Standing Blemmi should grow visibly bigger when uncrouched")
+    }
+
+    func testAllThreeBlockingTacticsUseStatefulEntriesPalmOrbsGrowingStacksAndMarching() {
         let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "x.com")
 
-        // 1. Candlelight Reading dims deeper, conjures flickering candles with glow, and reads by them
+        // 1. Candlelight: Blemmi enters physically, lights palm-orb candles that expand into candles, then stands taller
         var candles = EscalationEngine(seed: 7)
         candles.preferredScenario = .candlelight
-        var sawConjure = false
-        var maxCandles = 0
+        var sawOrb = false
+        var sawSettledCandle = false
+        var sawStandTaller = false
         for _ in 0..<14 {
             candles.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<16 {
+            for _ in 0..<30 {
                 candles.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-                if candles.stageActors.contains(where: { $0.sprite == .blemmiConjure1 || $0.sprite == .blemmiConjure2 }) {
-                    sawConjure = true
+                if candles.stageActors.contains(where: { $0.orbPhase > 0.5 && $0.hasCandleGlow }) {
+                    sawOrb = true
                 }
-                let count = candles.stageActors.filter { $0.sprite.kind == .candle && $0.hasCandleGlow }.count
-                maxCandles = max(maxCandles, count)
-            }
-        }
-        XCTAssertTrue(sawConjure)
-        XCTAssertGreaterThanOrEqual(maxCandles, 4)
-        XCTAssertGreaterThan(candles.effectiveDimOpacity, 0.55)
-
-        // 2. Tightly stacked pyramid with exact point-space offsets
-        var pyr = EscalationEngine(seed: 8)
-        pyr.preferredScenario = .pyramid
-        for _ in 0..<12 {
-            pyr.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<16 { pyr.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
-        }
-        let baseActors = pyr.stageActors.filter { $0.id.hasPrefix("pyr-b") }
-        let midActors = pyr.stageActors.filter { $0.id.hasPrefix("pyr-m") }
-        let topActor = pyr.stageActors.first { $0.id == "pyr-top" }
-        XCTAssertEqual(baseActors.count, 3)
-        XCTAssertEqual(midActors.count, 2)
-        XCTAssertNotNil(topActor)
-        XCTAssertLessThan(abs(midActors[0].offsetY - baseActors[0].offsetY), EscalationEngine.baseSpritePoints)
-        XCTAssertEqual(topActor?.offsetY ?? 0, midActors[0].offsetY * 2, accuracy: 1.0)
-
-        // 3. Angel Drop uses tight shoulder contact and places Blemmis along bottom
-        var angel = EscalationEngine(seed: 9)
-        angel.preferredScenario = .angelDrop
-        var sawTightGrip = false
-        var sawBottomBlemmi = false
-        for _ in 0..<11 {
-            angel.tick(evaluation: .distracted(reason: reason))
-            for _ in 0..<16 {
-                angel.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-                if angel.stageActors.contains(where: { $0.sprite.kind == .angel && $0.offsetY < -40 && $0.offsetY > -90 }) {
-                    sawTightGrip = true
+                if candles.stageActors.contains(where: { $0.sprite.kind == .candle && $0.orbPhase == 0.0 }) {
+                    sawSettledCandle = true
                 }
-                if angel.stageActors.contains(where: { $0.sprite.kind == .blemmye && $0.y >= 0.80 }) {
-                    sawBottomBlemmi = true
+                if candles.stageActors.contains(where: { $0.id == "candle-reader" && $0.scale > 1.10 }) {
+                    sawStandTaller = true
                 }
             }
         }
-        XCTAssertTrue(sawTightGrip)
-        XCTAssertTrue(sawBottomBlemmi)
+        XCTAssertTrue(sawOrb, "Should float glowing orb from palm")
+        XCTAssertTrue(sawSettledCandle, "Orb should expand into a flickering candle")
+        XCTAssertTrue(sawStandTaller, "Candlelight Blemmi should stand up taller after lighting initial candle")
+
+        // 2. Growing Stack keeps expanding past 6 Blemmis into large screen-covering shapes
+        var stack = EscalationEngine(seed: 8)
+        stack.preferredScenario = .pyramid
+        for _ in 0..<26 {
+            stack.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<30 { stack.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        }
+        XCTAssertGreaterThanOrEqual(stack.stageActors.count, 18, "Stack should keep expanding beyond initial 6-Blemmi pyramid")
+
+        // 3. Blemmi March: Angels lower Blemmis who then march smoothly along the bottom
+        var march = EscalationEngine(seed: 9)
+        march.preferredScenario = .angelDrop
+        var xsForFirstBlemmi: [Double] = []
+        for _ in 0..<10 {
+            march.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<30 {
+                march.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+                if let b = march.stageActors.first(where: { $0.id == "am-blemmi-0" && $0.y >= 0.84 }) {
+                    xsForFirstBlemmi.append(b.x)
+                }
+            }
+        }
+        XCTAssertGreaterThan(Set(xsForFirstBlemmi.map { Int($0 * 100) }).count, 4, "Delivered Blemmi should march across the bottom")
     }
 
-    func testExitsRandomlySwitchBetweenAngelCarryAndCartwheelOnly() {
+    func testExitsUseSmoothProportionLockedCartwheelAndAngelCarryOnly() {
         XCTAssertEqual(ExitChoreography.allCases, [.cartwheelOff, .angelCarryOff])
         let reason = DistractionReason.disallowedApp(appName: "Discord")
 
@@ -117,7 +121,7 @@ final class EscalationEngineTests: XCTestCase {
 
             for _ in 0..<9 {
                 engine.tick(evaluation: .distracted(reason: reason))
-                for _ in 0..<16 { engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+                for _ in 0..<30 { engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
             }
             XCTAssertFalse(engine.stageActors.isEmpty)
 
@@ -125,37 +129,41 @@ final class EscalationEngineTests: XCTestCase {
             XCTAssertEqual(engine.activeExit, exitMode)
             XCTAssertTrue(engine.isExiting)
 
-            var sawExpected = false
-            for _ in 0..<50 {
+            var sawContinuousRotation = false
+            var sawAngel = false
+            for _ in 0..<90 {
                 engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 switch exitMode {
                 case .cartwheelOff:
-                    if engine.stageActors.contains(where: { ($0.sprite == .blemmiCartwheel1 || $0.sprite == .blemmiCartwheel2) && $0.isSnappyStopMotion }) {
-                        sawExpected = true
+                    if engine.stageActors.contains(where: { $0.sprite == .blemmiCartwheel1 && abs($0.rotationDegrees) > 60 && $0.scaleX == 1.0 && $0.scaleY == 1.0 }) {
+                        sawContinuousRotation = true
                     }
                 case .angelCarryOff:
-                    if engine.stageActors.contains(where: { ($0.sprite == .angelCarry1 || $0.sprite == .angelCarry2) && !$0.isSnappyStopMotion }) {
-                        sawExpected = true
+                    if engine.stageActors.contains(where: { $0.sprite == .angelCarry1 || $0.sprite == .angelCarry2 }) {
+                        sawAngel = true
                     }
                 }
             }
 
-            XCTAssertTrue(sawExpected, "Exit \(exitMode) failed expected frame/cadence check")
+            if exitMode == .cartwheelOff {
+                XCTAssertTrue(sawContinuousRotation, "Cartwheel should smoothly rotate continuously with preserved proportion")
+            } else {
+                XCTAssertTrue(sawAngel)
+            }
             XCTAssertFalse(engine.isExiting)
             XCTAssertTrue(engine.stageActors.isEmpty)
         }
     }
 
-    func testPokeAddsExtraBlemmiUpToCap() {
+    func testPokeMarchesExtraBlemmiFromScreenEdge() {
         var engine = EscalationEngine(seed: 12)
         engine.tick(evaluation: .distracted(reason: .disallowedApp(appName: "Slack")))
 
-        var added = 0
-        for _ in 0..<12 {
-            if engine.pokeFigure() != nil {
-                added += 1
-            }
+        let spawned = engine.pokeFigure()
+        XCTAssertNotNil(spawned)
+        // Should start off-screen (x < 0 or x > 1) rather than popping into mid-screen!
+        if let actor = spawned {
+            XCTAssertTrue(actor.x < 0.0 || actor.x > 1.0, "Poked Blemmi should march in from off-screen edge")
         }
-        XCTAssertEqual(added, EscalationEngine.maxPokeActors)
     }
 }

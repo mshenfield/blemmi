@@ -15,19 +15,22 @@ struct SessionSetupView: View {
         (240, "4h"),
         (480, "8h")
     ]
-    private let quickDomains = ["github.com", "docs.google.com", "linear.app", "notion.so", "figma.com"]
+    private let quickBlockedDomains = [
+        "youtube.com",
+        "x.com",
+        "reddit.com",
+        "instagram.com",
+        "tiktok.com",
+        "news.ycombinator.com",
+        "twitch.tv"
+    ]
 
     private var filteredApps: [DiscoveredApp] {
-        let query = appSearch.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return appState.discoveredApps }
-        return appState.discoveredApps.filter {
-            $0.name.localizedCaseInsensitiveContains(query) ||
-            $0.bundleID.localizedCaseInsensitiveContains(query)
-        }
+        appState.sortedDiscoveredApps(matching: appSearch)
     }
 
-    private var hasSelectedBrowser: Bool {
-        appState.selectedApps.contains { SupportedBrowser.isKnownBrowser(bundleID: $0.bundleID) }
+    private var suggestedBlockedDomains: [String] {
+        quickBlockedDomains.filter { !appState.blockedDomains.contains($0) }
     }
 
     private var draftHours: Int {
@@ -47,7 +50,7 @@ struct SessionSetupView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Blemmi")
                             .font(.system(size: 20, weight: .bold, design: .rounded))
-                        Text("One task. Pick what you need. Everything else gets Blemmi'd.")
+                        Text("One task. Block distracting sites. All apps allowed unless restricted below.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
@@ -151,138 +154,172 @@ struct SessionSetupView: View {
                     .padding(4)
                 }
 
-                // 3. Allowed Apps
+                // 3. Blocked Sites (Primary focus — all apps allowed)
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 9) {
                         HStack {
-                            Text("3. Allowed apps (\(appState.selectedApps.count))")
+                            Text("3. Blocked sites (\(appState.blockedDomains.count))")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Button("Refresh") {
-                                appState.refreshInstalledApps()
-                            }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            Text(appState.restrictToAllowedApps ? "Restricted apps" : "All apps allowed")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
                         }
 
-                        TextField("Filter apps...", text: $appSearch)
-                            .textFieldStyle(.roundedBorder)
-                            .controlSize(.small)
+                        HStack(spacing: 6) {
+                            TextField("Add site to block (e.g. youtube.com, reddit.com)", text: $domainInput)
+                                .textFieldStyle(.roundedBorder)
+                                .controlSize(.small)
+                                .onSubmit { submitBlockedDomain() }
+                            Button("Block") { submitBlockedDomain() }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
 
-                        ScrollView {
-                            LazyVStack(spacing: 4) {
-                                ForEach(filteredApps) { app in
-                                    let selected = appState.isAppSelected(app.bundleID)
+                        if domainError {
+                            Text("Enter a valid domain like youtube.com")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.red)
+                        }
+
+                        if !appState.blockedDomains.isEmpty {
+                            FlowTagsView(items: appState.blockedDomains) { domain in
+                                HStack(spacing: 4) {
+                                    Text(domain)
+                                        .font(.system(size: 11, weight: .medium))
                                     Button {
-                                        appState.toggleApp(app.asAllowedApp)
+                                        appState.removeBlockedDomain(domain)
                                     } label: {
-                                        HStack(spacing: 8) {
-                                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                                .foregroundStyle(selected ? Color(red: 0.74, green: 0.20, blue: 0.14) : .secondary)
-                                            Image(nsImage: app.icon)
-                                                .resizable()
-                                                .frame(width: 18, height: 18)
-                                            Text(app.name)
-                                                .font(.system(size: 13))
-                                                .foregroundStyle(.primary)
-                                            Spacer()
-                                            if app.isRunning {
-                                                Circle()
-                                                    .fill(.green)
-                                                    .frame(width: 6, height: 6)
-                                                    .help("Running")
-                                            }
-                                        }
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 5)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 6)
-                                                .fill(selected ? Color.primary.opacity(0.06) : Color.clear)
-                                        )
-                                        .contentShape(Rectangle())
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 9, weight: .bold))
                                     }
                                     .buttonStyle(.plain)
                                 }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color(red: 0.74, green: 0.20, blue: 0.14).opacity(0.14)))
                             }
                         }
-                        .frame(height: 150)
+
+                        if !suggestedBlockedDomains.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 6) {
+                                    Text("Quick block:")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                    ForEach(suggestedBlockedDomains, id: \.self) { dom in
+                                        Button("+ \(dom)") {
+                                            appState.addBlockedDomain(dom)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .font(.system(size: 11))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2)
+                                        .background(Capsule().stroke(Color.secondary.opacity(0.35)))
+                                    }
+                                }
+                            }
+                        }
+
+                        Text("Works in Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                     }
                     .padding(4)
                 }
 
-                // 4. Allowed Sites (for Safari / Chrome / Arc / Brave / Edge / Orion)
+                // 4. Optional traditional mode: restrict to specific allowed apps
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Text("4. Allowed sites (optional)")
+                            Text("4. Allowed apps (optional)")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Toggle("Any site in allowed browsers", isOn: $appState.allowAllSitesInAllowedBrowsers)
-                                .font(.system(size: 11))
+                            Toggle("Only allow selected apps", isOn: $appState.restrictToAllowedApps)
+                                .font(.system(size: 11, weight: .medium))
                                 .toggleStyle(.checkbox)
+                                .onChange(of: appState.restrictToAllowedApps) { _, _ in
+                                    appState.saveDraftPreferences()
+                                }
                         }
 
-                        if !appState.allowAllSitesInAllowedBrowsers {
-                            HStack(spacing: 6) {
-                                TextField("domain.com (e.g. docs.google.com)", text: $domainInput)
-                                    .textFieldStyle(.roundedBorder)
-                                    .controlSize(.small)
-                                    .onSubmit { submitDomain() }
-                                Button("Add") { submitDomain() }
-                                    .controlSize(.small)
-                            }
-
-                            if domainError {
-                                Text("Enter a valid domain like github.com")
+                        if appState.restrictToAllowedApps {
+                            HStack(spacing: 8) {
+                                Text("Selected: \(appState.selectedApps.count)")
                                     .font(.system(size: 11))
-                                    .foregroundStyle(.red)
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Picker("", selection: $appState.appSortOrder) {
+                                    ForEach(AppSortOrder.allCases) { order in
+                                        Text(order.rawValue).tag(order)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                                .controlSize(.small)
+                                .frame(width: 112)
+                                .onChange(of: appState.appSortOrder) { _, _ in
+                                    appState.saveDraftPreferences()
+                                }
+
+                                Button("Refresh") {
+                                    appState.refreshInstalledApps()
+                                }
+                                .buttonStyle(.plain)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
                             }
 
-                            if !appState.allowedDomains.isEmpty {
-                                FlowTagsView(items: appState.allowedDomains) { domain in
-                                    HStack(spacing: 4) {
-                                        Text(domain)
-                                            .font(.system(size: 11, weight: .medium))
+                            TextField("Filter apps...", text: $appSearch)
+                                .textFieldStyle(.roundedBorder)
+                                .controlSize(.small)
+
+                            ScrollView {
+                                LazyVStack(spacing: 4) {
+                                    ForEach(filteredApps) { app in
+                                        let selected = appState.isAppSelected(app.bundleID)
                                         Button {
-                                            appState.removeDomain(domain)
+                                            appState.toggleApp(app.asAllowedApp)
                                         } label: {
-                                            Image(systemName: "xmark")
-                                                .font(.system(size: 9, weight: .bold))
+                                            HStack(spacing: 8) {
+                                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(selected ? Color(red: 0.74, green: 0.20, blue: 0.14) : .secondary)
+                                                Image(nsImage: app.icon)
+                                                    .resizable()
+                                                    .frame(width: 18, height: 18)
+                                                Text(app.name)
+                                                    .font(.system(size: 13))
+                                                    .foregroundStyle(.primary)
+                                                Spacer()
+                                                if app.isRunning {
+                                                    Circle()
+                                                        .fill(.green)
+                                                        .frame(width: 6, height: 6)
+                                                        .help("Running")
+                                                }
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 5)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 6)
+                                                    .fill(selected ? Color.primary.opacity(0.06) : Color.clear)
+                                            )
+                                            .contentShape(Rectangle())
                                         }
                                         .buttonStyle(.plain)
                                     }
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Capsule().fill(Color.primary.opacity(0.08)))
-                                }
-                            } else {
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 6) {
-                                        Text("Quick add:")
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(.secondary)
-                                        ForEach(quickDomains, id: \.self) { dom in
-                                            Button(dom) {
-                                                appState.addDomain(dom)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .font(.system(size: 11))
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 2)
-                                            .background(Capsule().stroke(Color.secondary.opacity(0.35)))
-                                        }
-                                    }
                                 }
                             }
+                            .frame(height: 148)
 
-                            if hasSelectedBrowser && appState.allowedDomains.isEmpty {
-                                Text("No sites listed: selected browsers can open any tab.")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
+                            Text("macOS system apps are always allowed and hidden. Blocked sites above still apply.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Off: all apps are allowed. Enable for traditional app allowlist mode.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
                         }
                     }
                     .padding(4)
@@ -313,10 +350,10 @@ struct SessionSetupView: View {
         }
     }
 
-    private func submitDomain() {
+    private func submitBlockedDomain() {
         let trimmed = domainInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if appState.addDomain(trimmed) {
+        if appState.addBlockedDomain(trimmed) {
             domainInput = ""
             domainError = false
         } else {

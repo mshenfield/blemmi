@@ -31,12 +31,14 @@ struct MenuBarView: View {
 
                 Divider()
 
-                Button("Back to allowed app") {
-                    appState.returnToAllowedApp()
+                if appState.activeConfig?.blockingMode == .allowApps {
+                    Button("Back to allowed app") {
+                        appState.returnToAllowedApp()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
-                .frame(maxWidth: .infinity)
 
                 HStack {
                     Button("Open Blemmi") {

@@ -10,6 +10,8 @@ final class AppState {
     // MARK: - Draft Configuration (persisted lightly via UserDefaults)
     var draftTask: String = ""
     var draftDurationMinutes: Int = 30
+    var blockedDomains: [String] = []
+    var restrictToAllowedApps: Bool = false
     var selectedApps: [AllowedApp] = []
     var allowedDomains: [String] = []
     var allowAllSitesInAllowedBrowsers: Bool = false
@@ -17,9 +19,11 @@ final class AppState {
     var playSounds: Bool = true
     var dimScreenOnDistraction: Bool = true
     var saveSessionHistory: Bool = true
+    var appSortOrder: AppSortOrder = .recentlyUsed
 
     // MARK: - Discovered System Apps
     var discoveredApps: [DiscoveredApp] = []
+    var recentlyUsedAppDates: [String: Date] = [:]
 
     // MARK: - Active Session State
     var isSessionActive: Bool = false
@@ -127,17 +131,62 @@ final class AppState {
         discoveredApps = InstalledAppsProvider.discoverApps()
     }
 
+    func sortedDiscoveredApps(matching query: String) -> [DiscoveredApp] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching = trimmed.isEmpty ? discoveredApps : discoveredApps.filter {
+            $0.name.localizedCaseInsensitiveContains(trimmed) ||
+            $0.bundleID.localizedCaseInsensitiveContains(trimmed)
+        }
+
+        switch appSortOrder {
+        case .alphabetical:
+            return matching.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+        case .recentlyUsed:
+            return matching.sorted { lhs, rhs in
+                let lhsDate = max(lhs.lastUsedDate, recentlyUsedAppDates[lhs.bundleID] ?? .distantPast)
+                let rhsDate = max(rhs.lastUsedDate, recentlyUsedAppDates[rhs.bundleID] ?? .distantPast)
+                if lhsDate != rhsDate {
+                    return lhsDate > rhsDate
+                }
+                if lhs.isRunning != rhs.isRunning {
+                    return lhs.isRunning
+                }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
+        }
+    }
+
     func toggleApp(_ app: AllowedApp) {
         if let idx = selectedApps.firstIndex(where: { $0.bundleID == app.bundleID }) {
             selectedApps.remove(at: idx)
         } else {
             selectedApps.append(app)
+            recentlyUsedAppDates[app.bundleID] = Date()
         }
         saveDraftPreferences()
     }
 
     func isAppSelected(_ bundleID: String) -> Bool {
         selectedApps.contains { $0.bundleID == bundleID }
+    }
+
+    @discardableResult
+    func addBlockedDomain(_ raw: String) -> Bool {
+        guard let normalized = DistractionEvaluator.normalizeDomain(raw) else {
+            return false
+        }
+        if !blockedDomains.contains(normalized) {
+            blockedDomains.append(normalized)
+            saveDraftPreferences()
+        }
+        return true
+    }
+
+    func removeBlockedDomain(_ domain: String) {
+        blockedDomains.removeAll { $0 == domain }
+        saveDraftPreferences()
     }
 
     @discardableResult
@@ -164,15 +213,21 @@ final class AppState {
         let cleanedTask = draftTask.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalTask = cleanedTask.isEmpty ? "Focus" : cleanedTask
 
-        // Default to currently selected apps; if none chosen, allow the first running non-Blemmi app so user isn't stuck.
-        var apps = selectedApps
-        if apps.isEmpty, let fallback = discoveredApps.first(where: { $0.isRunning }) {
-            apps = [fallback.asAllowedApp]
+        let mode: BlockingMode = restrictToAllowedApps ? .allowApps : .blockSites
+        var apps: [AllowedApp] = []
+        if mode == .allowApps {
+            // Default to currently selected apps; if none chosen, allow the first running non-system app so user isn't stuck.
+            apps = selectedApps
+            if apps.isEmpty, let fallback = discoveredApps.first(where: { $0.isRunning }) {
+                apps = [fallback.asAllowedApp]
+            }
         }
 
         let config = SessionConfig(
             task: finalTask,
             durationSeconds: max(1, draftDurationMinutes) * 60,
+            blockingMode: mode,
+            blockedDomains: blockedDomains,
             allowedApps: apps,
             allowedDomains: allowedDomains,
             allowAllSitesInAllowedBrowsers: allowAllSitesInAllowedBrowsers,
@@ -202,7 +257,9 @@ final class AppState {
 
         startTickTimer()
         startAnimationLoop()
-        _ = monitor.activatePreferredAllowedApp(from: config.allowedApps)
+        if mode == .allowApps {
+            _ = monitor.activatePreferredAllowedApp(from: config.allowedApps)
+        }
     }
 
     /// Attempts to end the session early. Blocked in Strict (Vow) mode unless `force` is true (timer expired).
@@ -252,6 +309,17 @@ final class AppState {
             activeConfig = config
             evaluateImmediatelyWithoutAdvancingClock()
         }
+    }
+
+    /// Removes a blocked domain from the live session (only allowed in Normal mode).
+    func unblockDomainMidSession(_ domain: String) {
+        guard isSessionActive, var config = activeConfig, config.strictness == .normal else {
+            flashVowNotice()
+            return
+        }
+        config.blockedDomains.removeAll { DistractionEvaluator.host(domain, matchesDomain: $0) }
+        activeConfig = config
+        evaluateImmediatelyWithoutAdvancingClock()
     }
 
     /// Brings the user back to an allowed application immediately.
@@ -313,9 +381,9 @@ final class AppState {
 
         previewTask = Task { @MainActor [weak self] in
             var frames = 0
-            let scenarioFrames = 184 // ~11.5 seconds of smooth 16 fps choreography
+            let scenarioFrames = 420 // ~14 seconds of smooth 30 fps choreography
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(62))
+                try? await Task.sleep(for: .milliseconds(33))
                 guard !Task.isCancelled, let self, self.isPreviewRunning else { break }
                 frames += 1
 
@@ -323,7 +391,7 @@ final class AppState {
                     // Return to task -> triggers dismissal choreography
                     _ = self.escalation.tick(evaluation: .allowed)
                 } else if frames < scenarioFrames {
-                    if frames % 16 == 0 {
+                    if frames % 30 == 0 {
                         let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))
                         if cue {
                             SoundEffects.play(for: self.escalation.tier, enabled: self.playSounds)
@@ -332,7 +400,7 @@ final class AppState {
                     self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 } else {
                     self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-                    if !self.escalation.isExiting && frames >= scenarioFrames + 48 {
+                    if !self.escalation.isExiting && frames >= scenarioFrames + 84 {
                         self.stopPreview()
                         break
                     }
@@ -373,7 +441,7 @@ final class AppState {
         }
     }
 
-    // MARK: - Private Monitoring & 16fps Smooth Animation Loops
+    // MARK: - Private Monitoring & 30fps Smooth Animation Loops
 
     private func startTickTimer() {
         tickTask?.cancel()
@@ -390,7 +458,7 @@ final class AppState {
         animationTask?.cancel()
         animationTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(62))
+                try? await Task.sleep(for: .milliseconds(33))
                 guard !Task.isCancelled, let self, self.isSessionActive else { break }
                 self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
                 self.overlayCoordinator.syncOverlays(from: self)
@@ -407,9 +475,10 @@ final class AppState {
             return
         }
 
-        let needsBrowserURL = !config.allowAllSitesInAllowedBrowsers && !config.allowedDomains.isEmpty
+        let needsBrowserURL = config.needsBrowserURLInspection
         if let context = monitor.captureActiveContext(shouldInspectBrowserURL: needsBrowserURL) {
             lastActiveApp = AllowedApp(bundleID: context.bundleID, name: context.appName)
+            recentlyUsedAppDates[context.bundleID] = Date()
             automationPermissionWarning = monitor.lastKnownAutomationDenied
             let evaluation = evaluator.evaluate(context: context, config: config)
             lastEvaluation = evaluation
@@ -430,9 +499,10 @@ final class AppState {
 
     private func evaluateImmediatelyWithoutAdvancingClock() {
         guard isSessionActive, let config = activeConfig else { return }
-        let needsBrowserURL = !config.allowAllSitesInAllowedBrowsers && !config.allowedDomains.isEmpty
+        let needsBrowserURL = config.needsBrowserURLInspection
         if let context = monitor.captureActiveContext(shouldInspectBrowserURL: needsBrowserURL) {
             lastActiveApp = AllowedApp(bundleID: context.bundleID, name: context.appName)
+            recentlyUsedAppDates[context.bundleID] = Date()
             let evaluation = evaluator.evaluate(context: context, config: config)
             lastEvaluation = evaluation
             if !evaluation.isDistracted && escalation.tier != .calm {
@@ -462,6 +532,9 @@ final class AppState {
     func saveDraftPreferences() {
         let ud = UserDefaults.standard
         ud.set(draftDurationMinutes, forKey: "blemmi.draftDurationMinutes")
+        ud.set(blockedDomains, forKey: "blemmi.blockedDomains")
+        ud.set(restrictToAllowedApps, forKey: "blemmi.restrictToAllowedApps")
+        ud.set(appSortOrder.rawValue, forKey: "blemmi.appSortOrder")
         ud.set(allowedDomains, forKey: "blemmi.allowedDomains")
         ud.set(allowAllSitesInAllowedBrowsers, forKey: "blemmi.allowAllSites")
         ud.set(strictness.rawValue, forKey: "blemmi.strictness")
@@ -478,6 +551,14 @@ final class AppState {
         let savedDuration = ud.integer(forKey: "blemmi.draftDurationMinutes")
         if savedDuration >= 5 {
             draftDurationMinutes = min(480, savedDuration)
+        }
+        if let blocked = ud.stringArray(forKey: "blemmi.blockedDomains") {
+            blockedDomains = blocked
+        }
+        restrictToAllowedApps = ud.bool(forKey: "blemmi.restrictToAllowedApps")
+        if let rawSort = ud.string(forKey: "blemmi.appSortOrder"),
+           let order = AppSortOrder(rawValue: rawSort) {
+            appSortOrder = order
         }
         if let domains = ud.stringArray(forKey: "blemmi.allowedDomains") {
             allowedDomains = domains

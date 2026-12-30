@@ -3,7 +3,7 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 29)
+        XCTAssertEqual(CharacterID.allCases.count, 30)
         for character in CharacterID.allCases {
             XCTAssertFalse(character.displayName.isEmpty)
             XCTAssertFalse(character.note.isEmpty)
@@ -15,6 +15,8 @@ final class CharacterCastTests: XCTestCase {
         let kinds = Set(CharacterID.allCases.map(\.kind))
         XCTAssertEqual(kinds, [.blemmye, .angel, .candle])
         XCTAssertEqual(SeatedActivity.allCases.count, 3)
+        // Reading loop includes page-settle frame 5
+        XCTAssertTrue(SeatedActivity.reading.loopSteps.map(\.sprite).contains(.blemmiRead5))
     }
 
     func testDesynchronizedSeatedActorsVaryAcrossSeeds() {

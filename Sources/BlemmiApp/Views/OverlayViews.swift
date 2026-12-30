@@ -31,7 +31,8 @@ struct SpeechBubbleView: View {
     }
 }
 
-/// Floating corner companion (Blemmi) that plays real-frame idle animations or scolds when distracted.
+/// Floating corner companion (Blemmi) that smoothly sits for slow activities and seamlessly
+/// stands up & grows bigger when warning/scolding.
 @MainActor
 struct CornerCompanionView: View {
     @Bindable var appState: AppState
@@ -40,12 +41,10 @@ struct CornerCompanionView: View {
         appState.escalation.tier >= .warning
     }
 
-    private var isFurious: Bool {
-        appState.escalation.tier >= .multiplying
-    }
-
     var body: some View {
         VStack(spacing: 6) {
+            Spacer(minLength: 0)
+
             if let message = appState.escalation.cornerMessage {
                 SpeechBubbleView(text: message, urgent: isDistracted)
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
@@ -53,7 +52,13 @@ struct CornerCompanionView: View {
 
             CharacterSpriteView(
                 character: appState.escalation.cornerCharacter,
-                size: 126
+                size: 126 * appState.escalation.cornerScale,
+                smoothCrossfade: true
+            )
+            .scaleEffect(
+                x: appState.escalation.cornerScaleX,
+                y: appState.escalation.cornerScaleY,
+                anchor: .bottom
             )
             .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
             .onTapGesture {
@@ -61,6 +66,9 @@ struct CornerCompanionView: View {
                     appState.pokeFigure()
                 }
             }
+            .animation(.easeInOut(duration: 0.08), value: appState.escalation.cornerScale)
+            .animation(.easeInOut(duration: 0.08), value: appState.escalation.cornerScaleX)
+            .animation(.easeInOut(duration: 0.08), value: appState.escalation.cornerScaleY)
 
             // Compact live pill
             HStack(spacing: 8) {
@@ -83,7 +91,7 @@ struct CornerCompanionView: View {
                             .truncationMode(.tail)
                             .frame(maxWidth: 110)
                     }
-                    if isDistracted {
+                    if isDistracted, appState.activeConfig?.blockingMode == .allowApps {
                         Button("Back") {
                             appState.returnToAllowedApp()
                         }
@@ -114,7 +122,8 @@ struct CornerCompanionView: View {
     }
 }
 
-/// Full-screen transparent click-through stage rendering all choreographed Blemmi tactics, candles & exits.
+/// Full-screen transparent click-through stage rendering smooth 30 Hz choreography:
+/// palm-orb-to-candle expansion, marching Blemmis, jumping stacks, and smooth cartwheels.
 @MainActor
 struct StageOverlayView: View {
     @Bindable var appState: AppState
@@ -123,7 +132,6 @@ struct StageOverlayView: View {
         GeometryReader { geo in
             ZStack {
                 ForEach(appState.escalation.stageActors) { actor in
-                    let animDur = actor.isSnappyStopMotion ? 0.18 : 0.065
                     let spriteSize = EscalationEngine.baseSpritePoints * actor.scale
                     VStack(spacing: 4) {
                         if let caption = actor.caption {
@@ -135,25 +143,52 @@ struct StageOverlayView: View {
                                     .fill(
                                         RadialGradient(
                                             colors: [
-                                                Color(red: 1.0, green: 0.82, blue: 0.40).opacity(0.48),
-                                                Color(red: 0.96, green: 0.62, blue: 0.22).opacity(0.18),
+                                                Color(red: 1.0, green: 0.84, blue: 0.44).opacity(0.54),
+                                                Color(red: 0.96, green: 0.62, blue: 0.22).opacity(0.22),
                                                 .clear
                                             ],
                                             center: .center,
                                             startRadius: 4,
-                                            endRadius: spriteSize * 0.85
+                                            endRadius: spriteSize * 0.92
                                         )
                                     )
-                                    .frame(width: spriteSize * 1.7, height: spriteSize * 1.7)
-                                    .offset(y: -spriteSize * 0.16)
+                                    .frame(width: spriteSize * 1.85, height: spriteSize * 1.85)
+                                    .offset(y: actor.orbPhase > 0.5 ? 0 : -spriteSize * 0.16)
                             }
-                            CharacterSpriteView(
-                                character: actor.sprite,
-                                size: spriteSize,
-                                flipped: actor.isFlipped
-                            )
-                            .rotationEffect(.degrees(actor.rotationDegrees))
-                            .shadow(color: .black.opacity(0.30), radius: 9, x: 0, y: 4)
+
+                            // Glowing golden candlelight orb floating out of Blemmi's palm before expanding into a candle
+                            if actor.orbPhase > 0.01 {
+                                Circle()
+                                    .fill(
+                                        RadialGradient(
+                                            colors: [
+                                                Color(red: 1.0, green: 0.98, blue: 0.86),
+                                                Color(red: 1.0, green: 0.78, blue: 0.28).opacity(0.85),
+                                                .clear
+                                            ],
+                                            center: .center,
+                                            startRadius: 2,
+                                            endRadius: max(18, spriteSize * 0.46)
+                                        )
+                                    )
+                                    .frame(width: max(36, spriteSize * 0.92), height: max(36, spriteSize * 0.92))
+                                    .opacity(actor.orbPhase)
+                            }
+
+                            // Expanding sprite (smoothly materializes out of the glowing orb when orbPhase -> 0)
+                            let spriteOpacity = max(0.0, 1.0 - actor.orbPhase)
+                            if spriteOpacity > 0.01 {
+                                CharacterSpriteView(
+                                    character: actor.sprite,
+                                    size: spriteSize,
+                                    flipped: actor.isFlipped,
+                                    smoothCrossfade: actor.sprite.kind == .blemmye
+                                )
+                                .scaleEffect(x: actor.scaleX, y: actor.scaleY, anchor: .bottom)
+                                .rotationEffect(.degrees(actor.rotationDegrees))
+                                .shadow(color: .black.opacity(0.30), radius: 9, x: 0, y: 4)
+                                .opacity(spriteOpacity)
+                            }
                         }
                     }
                     .opacity(actor.opacity)
@@ -162,12 +197,13 @@ struct StageOverlayView: View {
                         y: actor.y * geo.size.height + actor.offsetY
                     )
                     .zIndex(actor.zIndex)
-                    .animation(.easeInOut(duration: animDur), value: actor.x)
-                    .animation(.easeInOut(duration: animDur), value: actor.y)
-                    .animation(.easeInOut(duration: animDur), value: actor.offsetX)
-                    .animation(.easeInOut(duration: animDur), value: actor.offsetY)
-                    .animation(.easeInOut(duration: animDur), value: actor.scale)
-                    .animation(.easeInOut(duration: 0.25), value: actor.opacity)
+                    .animation(.linear(duration: 0.036), value: actor.x)
+                    .animation(.linear(duration: 0.036), value: actor.y)
+                    .animation(.linear(duration: 0.036), value: actor.offsetX)
+                    .animation(.linear(duration: 0.036), value: actor.offsetY)
+                    .animation(.linear(duration: 0.036), value: actor.scale)
+                    .animation(.linear(duration: 0.036), value: actor.rotationDegrees)
+                    .animation(.easeInOut(duration: 0.14), value: actor.opacity)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -196,6 +232,6 @@ struct CloisterDimmerView: View {
             )
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: opacity)
+        .animation(.easeInOut(duration: 0.45), value: opacity)
     }
 }

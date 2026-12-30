@@ -24,6 +24,23 @@ public enum StrictnessMode: String, Codable, CaseIterable, Sendable, Identifiabl
     }
 }
 
+/// How Blemmi decides what counts as a distraction during a session.
+public enum BlockingMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// Primary mode: all apps are allowed, and listed distracting websites are blocked.
+    case blockSites
+    /// Traditional mode: only selected apps (plus macOS system apps) are allowed.
+    case allowApps
+
+    public var id: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .blockSites: return "Block sites"
+        case .allowApps: return "Allow apps"
+        }
+    }
+}
+
 /// An allowed macOS application identified by bundle ID.
 public struct AllowedApp: Codable, Hashable, Sendable, Identifiable {
     public let bundleID: String
@@ -41,10 +58,12 @@ public struct AllowedApp: Codable, Hashable, Sendable, Identifiable {
 public struct SessionConfig: Codable, Equatable, Sendable {
     public var task: String
     public var durationSeconds: Int
+    public var blockingMode: BlockingMode
+    public var blockedDomains: [String]
     public var allowedApps: [AllowedApp]
     public var allowedDomains: [String]
-    /// When false (default), an allowed browser can only visit `allowedDomains`.
-    /// When true, an allowed browser can visit any website.
+    /// When false (default) in `allowApps` mode, an allowed browser can only visit `allowedDomains` if any are listed.
+    /// When true, an allowed browser can visit any non-blocked website.
     public var allowAllSitesInAllowedBrowsers: Bool
     public var strictness: StrictnessMode
     public var playSounds: Bool
@@ -53,6 +72,8 @@ public struct SessionConfig: Codable, Equatable, Sendable {
     public init(
         task: String,
         durationSeconds: Int = 25 * 60,
+        blockingMode: BlockingMode = .blockSites,
+        blockedDomains: [String] = [],
         allowedApps: [AllowedApp] = [],
         allowedDomains: [String] = [],
         allowAllSitesInAllowedBrowsers: Bool = false,
@@ -62,12 +83,22 @@ public struct SessionConfig: Codable, Equatable, Sendable {
     ) {
         self.task = task
         self.durationSeconds = max(60, durationSeconds)
+        self.blockingMode = blockingMode
+        self.blockedDomains = blockedDomains
         self.allowedApps = allowedApps
         self.allowedDomains = allowedDomains
         self.allowAllSitesInAllowedBrowsers = allowAllSitesInAllowedBrowsers
         self.strictness = strictness
         self.playSounds = playSounds
         self.dimScreenOnDistraction = dimScreenOnDistraction
+    }
+
+    /// True when the active session needs to inspect frontmost browser tab URLs.
+    public var needsBrowserURLInspection: Bool {
+        if !blockedDomains.isEmpty {
+            return true
+        }
+        return blockingMode == .allowApps && !allowAllSitesInAllowedBrowsers && !allowedDomains.isEmpty
     }
 }
 

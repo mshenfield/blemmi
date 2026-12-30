@@ -42,18 +42,28 @@ struct ActiveSessionView: View {
             .padding(.vertical, 10)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.05)))
 
-            // Allowed summary
+            // Active rules summary
             if let config = appState.activeConfig {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Allowed: \(config.allowedApps.map(\.name).joined(separator: ", "))")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    if !config.allowedDomains.isEmpty && !config.allowAllSitesInAllowedBrowsers {
-                        Text("Sites: \(config.allowedDomains.joined(separator: ", "))")
+                    if config.blockingMode == .blockSites {
+                        Text("All apps allowed")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Allowed apps: \(config.allowedApps.map(\.name).joined(separator: ", "))")
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                    }
+                    if !config.blockedDomains.isEmpty {
+                        Text("Blocked sites: \(config.blockedDomains.joined(separator: ", "))")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    } else if config.blockingMode == .blockSites {
+                        Text("No sites blocked")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: 420)
@@ -72,18 +82,30 @@ struct ActiveSessionView: View {
 
             // Controls
             HStack(spacing: 12) {
-                Button("Back to allowed app") {
-                    appState.returnToAllowedApp()
+                if appState.activeConfig?.blockingMode == .allowApps {
+                    Button("Back to allowed app") {
+                        appState.returnToAllowedApp()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
 
                 if appState.activeConfig?.strictness == .normal,
-                   case .distracted = appState.lastEvaluation {
-                    Button("Allow current app") {
-                        appState.allowCurrentAppMidSession()
+                   case .distracted(let reason) = appState.lastEvaluation {
+                    switch reason {
+                    case .disallowedApp:
+                        Button("Allow current app") {
+                            appState.allowCurrentAppMidSession()
+                        }
+                        .buttonStyle(.bordered)
+                    case .disallowedSite(_, let domain):
+                        Button("Unblock \(domain)") {
+                            appState.unblockDomainMidSession(domain)
+                        }
+                        .buttonStyle(.bordered)
+                    case .unknownSiteInBrowser:
+                        EmptyView()
                     }
-                    .buttonStyle(.bordered)
                 }
 
                 Button(appState.isVowLocked ? "Locked (Vow)" : "End session") {

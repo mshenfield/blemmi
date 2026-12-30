@@ -94,11 +94,12 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Idle", value: "Slowly reads & turns pages, swings its club, or sips its warm cup—switching randomly roughly every 10 minutes.")
-                    HelpRow(key: "Blocking", value: "Off-task triggers rotating tactics: Candlelight Reading (dims screen & conjures glowing candles), Tight Pyramid, or Angel Drop.")
-                    HelpRow(key: "Exits", value: "Returning to work randomly dismisses Blemmis via Cartwheel off-screen or Angel carry-away.")
-                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted adds another Blemmi.")
+                    HelpRow(key: "Idle", value: "Slowly reads & settles pages, swings its club, or sips its warm cup—switching randomly roughly every 7 minutes.")
+                    HelpRow(key: "Blocking", value: "Stands up taller and triggers rotating tactics: Candlelight (palm orb expands into glowing candles), Growing Stack (Blemmis march & jump until screen is covered), or Blemmi March (Angels drop Blemmis who march along the bottom).")
+                    HelpRow(key: "Exits", value: "Returning to work randomly dismisses Blemmis via smooth Cartwheel off-screen or Angel carry-away.")
+                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted marches another Blemmi in from the screen edge.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
+                    HelpRow(key: "Modes", value: "Defaults to blocking specific websites (all apps allowed). Optional toggle below switches to traditional allowed-apps mode; macOS system apps are always allowed.")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")
                     HelpRow(key: "Privacy", value: "100% local. No network calls, no cloud, no analytics. Tab URLs are checked in memory only and never saved.")
 

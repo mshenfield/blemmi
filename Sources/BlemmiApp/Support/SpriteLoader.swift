@@ -55,6 +55,7 @@ struct CharacterSpriteView: View {
     let character: CharacterID
     var size: CGFloat = 120
     var flipped: Bool = false
+    var smoothCrossfade: Bool = false
 
     var body: some View {
         Group {
@@ -64,6 +65,8 @@ struct CharacterSpriteView: View {
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .scaleEffect(x: flipped ? -1 : 1, y: 1)
+                    .id(smoothCrossfade ? character.rawValue : "static")
+                    .transition(smoothCrossfade ? .opacity : .identity)
             } else {
                 Image(systemName: "shield.lefthalf.filled")
                     .resizable()
@@ -73,5 +76,6 @@ struct CharacterSpriteView: View {
             }
         }
         .frame(width: size, height: size)
+        .animation(smoothCrossfade ? .easeInOut(duration: 0.12) : nil, value: character)
     }
 }
