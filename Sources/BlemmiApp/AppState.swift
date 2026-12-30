@@ -257,11 +257,12 @@ final class AppState {
                     // Show recovery moment then stop
                     self.escalation.tick(evaluation: .allowed)
                     self.overlayCoordinator.syncOverlays(from: self)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
-                        self?.stopPreview()
-                    }
                     self.previewTimer?.invalidate()
                     self.previewTimer = nil
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(for: .milliseconds(1400))
+                        self?.stopPreview()
+                    }
                     return
                 }
                 let cue = self.escalation.tick(evaluation: .distracted(reason: sampleReason))

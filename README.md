@@ -6,12 +6,22 @@ Pick one task, choose the apps and sites you need, and start. Open anything else
 
 ## Install
 
+### Option 1: Download DMG (GitHub Releases)
+
 1. Download **`Blemmi.dmg`** from [Releases](../../releases/latest).
 2. Open the DMG and drag **Blemmi.app** to **Applications**.
 3. First launch (unsigned build): right-click **Blemmi.app** → **Open**, or run:
    ```bash
    xattr -cr /Applications/Blemmi.app
    ```
+
+### Option 2: Build & install locally (no Gatekeeper prompt)
+
+```bash
+git clone https://github.com/mshenfield/blemmi.git
+cd blemmi
+bash Scripts/install.sh
+```
 
 Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
 
