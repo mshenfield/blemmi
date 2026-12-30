@@ -3,7 +3,7 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 11)
+        XCTAssertEqual(CharacterID.allCases.count, 10)
         XCTAssertEqual(CharacterID.nunPool.count, 5)
 
         for character in CharacterID.allCases {

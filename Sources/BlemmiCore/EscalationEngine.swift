@@ -251,7 +251,7 @@ public struct EscalationEngine: Equatable, Sendable {
             let pool = CharacterID.nunPool
             character = pool[abs(stepSeed + totalDistractionEpisodes) % pool.count]
         } else if index == 1 {
-            let weirdos: [CharacterID] = [.gargoyle, .killerRabbit, .marginaliaSnail]
+            let weirdos: [CharacterID] = [.gargoyle, .churchGrotesque]
             character = weirdos[abs(stepSeed + index) % weirdos.count]
         } else {
             let pool = CharacterID.admonisherPool
@@ -269,7 +269,7 @@ public struct EscalationEngine: Equatable, Sendable {
         let scale = baseScale + variance - 0.10
         let tilt = Double(((index * 11 + stepSeed) % 15) - 7)
         let caption = overrideCaption ?? AdmonitionLines.pick(from: character.quips, seed: stepSeed + index)
-        let isFlipped = ((index + stepSeed) % 3 == 0) && character != .marginaliaSnail
+        let isFlipped = (index + stepSeed) % 3 == 0
 
         return SpawnedFigure(
             character: character,

@@ -50,7 +50,7 @@ jobs:
           test -f dist/Blemmi.app/Contents/Resources/AppIcon.icns
           SPRITE_COUNT=$(ls -1 dist/Blemmi.app/Contents/Resources/Sprites/*.png | wc -l | tr -d ' ')
           echo "Bundled sprites: ${SPRITE_COUNT}"
-          test "${SPRITE_COUNT}" -eq 11
+          test "${SPRITE_COUNT}" -eq 10
           lipo -info dist/Blemmi.app/Contents/MacOS/Blemmi
           codesign --verify --deep --strict --verbose=2 dist/Blemmi.app
 

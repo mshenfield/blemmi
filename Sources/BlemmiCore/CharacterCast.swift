@@ -13,8 +13,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     case blemmiAnnoyed = "blemmi_annoyed"
     case blemmiAngry = "blemmi_angry"
     case gargoyle = "gargoyle"
-    case killerRabbit = "killer_rabbit"
-    case marginaliaSnail = "marginalia_snail"
+    case churchGrotesque = "church_grotesque"
     case nunCornette = "nun_cornette"
     case nunBenedictine = "nun_benedictine"
     case nunBridgettine = "nun_bridgettine"
@@ -30,7 +29,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         switch self {
         case .blemmiCalm, .blemmiAnnoyed, .blemmiAngry:
             return .blemmye
-        case .gargoyle, .killerRabbit, .marginaliaSnail:
+        case .gargoyle, .churchGrotesque:
             return .churchWeirdo
         case .nunCornette, .nunBenedictine, .nunBridgettine, .nunCarmelite, .nunDominican:
             return .nun
@@ -40,11 +39,10 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     public var displayName: String {
         switch self {
         case .blemmiCalm: return "Blemmi"
-        case .blemmiAnnoyed: return "Blemmi (Suspicious)"
-        case .blemmiAngry: return "Blemmi (Furious)"
+        case .blemmiAnnoyed: return "Blemmi (Watching)"
+        case .blemmiAngry: return "Blemmi (Staring)"
         case .gargoyle: return "Cathedral Gargoyle"
-        case .killerRabbit: return "Marginalia Hare"
-        case .marginaliaSnail: return "Bell Snail"
+        case .churchGrotesque: return "Church Grotesque"
         case .nunCornette: return "Daughter of Charity"
         case .nunBenedictine: return "Benedictine Sister"
         case .nunBridgettine: return "Bridgettine Sister"
@@ -53,15 +51,14 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    /// Concise historical note (habit/headpiece or manuscript origin).
+    /// Concise historical note (habit/headpiece or architectural origin).
     public var note: String {
         switch self {
-        case .blemmiCalm: return "Headless companion. Works beside you."
-        case .blemmiAnnoyed: return "Club and red buckler. Watches."
-        case .blemmiAngry: return "Multiplies when ignored."
+        case .blemmiCalm: return "Headless companion. Quietly present."
+        case .blemmiAnnoyed: return "Club and red buckler. Inscrutable."
+        case .blemmiAngry: return "Unblinking. Multiplies when ignored."
         case .gargoyle: return "Gothic limestone. Judges from above."
-        case .killerRabbit: return "Manuscript margin hare with halberd."
-        case .marginaliaSnail: return "Coiled shell, bird feet, brass bell."
+        case .churchGrotesque: return "Carved stone chimera. Side-eye."
         case .nunCornette: return "Starched winged cornette, blue-grey habit."
         case .nunBenedictine: return "Starched white wimple, black veil and tunic."
         case .nunBridgettine: return "Linen crown with five red dots, grey habit."
@@ -75,8 +72,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         [
             .blemmiCalm,
             .gargoyle,
-            .killerRabbit,
-            .marginaliaSnail,
+            .churchGrotesque,
             .nunCornette,
             .nunBenedictine,
             .nunBridgettine,
@@ -94,8 +90,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             .nunCarmelite,
             .nunDominican,
             .gargoyle,
-            .killerRabbit,
-            .marginaliaSnail,
+            .churchGrotesque,
             .blemmiAngry,
             .blemmiAnnoyed
         ]
@@ -110,17 +105,15 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     public var quips: [String] {
         switch self {
         case .blemmiCalm:
-            return ["good.", "carry on.", "better.", "that's the one.", "quietly now."]
+            return ["...", "hmm.", "carry on.", "better.", "quietly now."]
         case .blemmiAnnoyed:
-            return ["wrong window.", "no.", "not on the list.", "is this your task?", "i saw that.", "put it back."]
+            return ["wrong window.", "no.", "not on the list.", "is this your task?", "i saw that.", "curious choice."]
         case .blemmiAngry:
-            return ["back to work.", "still here?", "we brought friends.", "close it.", "this is an abomination."]
+            return ["still here.", "we brought more of us.", "close it.", "this is an abomination.", "back to work."]
         case .gargoyle:
             return ["stone cold no.", "i've watched worse. barely.", "leave this place.", "perched here till you leave."]
-        case .killerRabbit:
-            return ["close the tab.", "don't make me use the halberd.", "bad idea.", "i have all day."]
-        case .marginaliaSnail:
-            return ["*ding.* no.", "even i'm faster than this.", "out of the margins.", "shame."]
+        case .churchGrotesque:
+            return ["odd choice.", "hm.", "not this.", "watching."]
         case .nunCornette:
             return ["ruler's out.", "put it down.", "bold choice.", "this tab ends now."]
         case .nunBenedictine:
@@ -142,7 +135,7 @@ public enum AdmonitionLines {
         "good.",
         "carry on.",
         "finally.",
-        "that's it."
+        "hmm. okay."
     ]
 
     public static let pokeMultiply: [String] = [

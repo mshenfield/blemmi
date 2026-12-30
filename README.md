@@ -40,10 +40,9 @@ Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
 
 ## Cast
 
-- **Blemmi** — headless medieval companion (calm, suspicious, furious)
+- **Blemmi** — headless medieval companion (inscrutable, watching, staring)
 - **Cathedral Gargoyle** — limestone judgement
-- **Marginalia Hare** — manuscript rabbit with halberd
-- **Bell Snail** — snail shell, bird feet, brass bell
+- **Church Grotesque** — carved stone chimera
 - **Daughter of Charity** — starched winged cornette, blue-grey habit
 - **Benedictine Sister** — starched white wimple, black veil
 - **Bridgettine Sister** — white linen crown with five red dots, grey habit
