@@ -1,0 +1,77 @@
+name: Build, Test, and Release Blemmi
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Swift toolchain
+        run: swift --version
+
+      - name: Run unit tests
+        run: swift test --verbose
+
+      - name: Build Universal Blemmi.app
+        env:
+          BLEMMI_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '1.0.0' }}
+        run: |
+          VERSION_NUM="${BLEMMI_VERSION#v}"
+          BLEMMI_VERSION="${VERSION_NUM}" bash Scripts/bundle_app.sh
+
+      - name: Verify app bundle structure and assets
+        run: |
+          test -x dist/Blemmi.app/Contents/MacOS/Blemmi
+          test -f dist/Blemmi.app/Contents/Info.plist
+          test -f dist/Blemmi.app/Contents/Resources/AppIcon.icns
+          SPRITE_COUNT=$(ls -1 dist/Blemmi.app/Contents/Resources/Sprites/*.png | wc -l | tr -d ' ')
+          echo "Bundled sprites: ${SPRITE_COUNT}"
+          test "${SPRITE_COUNT}" -eq 11
+          lipo -info dist/Blemmi.app/Contents/MacOS/Blemmi
+          codesign --verify --deep --strict --verbose=2 dist/Blemmi.app
+
+      - name: Package DMG and ZIP
+        run: bash Scripts/create_dmg.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Blemmi-macOS
+          path: |
+            dist/Blemmi.dmg
+            dist/Blemmi-macOS.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTES=$(cat <<'EOF'
+          ## Blemmi for macOS
+
+          Download **Blemmi.dmg**, open it, and drag **Blemmi.app** to **Applications**.
+
+          - Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
+          - Unsigned indie build: on first launch, right-click **Blemmi.app** → **Open** (or run `xattr -cr /Applications/Blemmi.app`).
+          - Optional: grant Automation permission when prompted for Safari/Chrome/Arc/Brave/Edge/Orion tab URL checks.
+          EOF
+          )
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/Blemmi.dmg dist/Blemmi-macOS.zip --clobber
+          else
+            gh release create "${TAG}" dist/Blemmi.dmg dist/Blemmi-macOS.zip \
+              --title "Blemmi ${TAG}" \
+              --notes "${NOTES}"
+          fi
