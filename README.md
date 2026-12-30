@@ -2,7 +2,7 @@
 
 Focus blocker for macOS.
 
-Pick one task, choose the apps and sites you need, and start. Open anything else and Blemmi gets angry, dims the screen, calls in cathedral gargoyles, marginalia creatures, and five orders of nuns, and multiplies until you go back.
+Pick one task, choose the apps and sites you need, and start. Open anything else and Blemmi grabs a club and buckler, snuffs out the lights, multiplies across your desktop, and summons a cathedral gargoyle and medieval bestiary monsters until you go back.
 
 ## Install
 
@@ -29,25 +29,23 @@ Requires macOS 14 (Sonoma) or later. Universal binary (Apple Silicon + Intel).
 
 1. **Task**: write one thing.
 2. **Allowlist**: check the apps you need. Optionally list allowed domains (supports Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion).
-3. **Focus**: Blemmi sits quietly in the corner. Wander off-task and escalation starts:
-   - `1s`: Blemmi squints, club and buckler out.
-   - `5s`: an admonishing nun or cathedral creature arrives; the lights dim.
-   - `12s`: the cast multiplies across your screen. Clicking a figure spawns another.
-   - `22s`: abbey siege.
-   - Switch back to an allowed app and they vanish.
+3. **Focus**: Blemmi sits quietly in the corner writing on a scroll. Wander off-task and escalation starts:
+   - `1s`: Blemmi watches with club and vermilion buckler.
+   - `5s`: Candle-snuffer Blemmi dims the lights; admonishing Blemmi points you back.
+   - `12s`: Blemmyes multiply; the Cathedral Gargoyle and bestiary monsters arrive. Clicking a figure spawns another Blemmi.
+   - `22s`: Full bestiary siege.
+   - Switch back to an allowed app and they vanish; Blemmi nods with a laurel sprig.
 
 **Strict (Vow) mode** prevents ending early or quitting (`Cmd+Q`) until the timer ends (`Option+Cmd+Q` overrides in emergencies).
 
 ## Cast
 
-- **Blemmi** — headless medieval companion (inscrutable, watching, staring)
-- **Cathedral Gargoyle** — limestone judgement
-- **Church Grotesque** — carved stone chimera
-- **Daughter of Charity** — starched winged cornette, blue-grey habit
-- **Benedictine Sister** — starched white wimple, black veil
-- **Bridgettine Sister** — white linen crown with five red dots, grey habit
-- **Carmelite Sister** — brown scapular, white guimpe and mantle
-- **Dominican Sister** — white tunic and scapular, black cappa
+- **Blemmi** — 6 continuous High Gothic poses (working, watching, admonishing, lights out, multiplying, complete)
+- **Cathedral Gargoyle** — carved limestone, blank stone eyes
+- **Sciapod** — one-legged monopod under its giant foot
+- **Cynocephalus** — hound-headed medieval pilgrim with staff
+- **Bestiary Wyvern** — vermilion & verdigris knotted-tail dragon
+- **Cockatrice** — rooster-headed winged serpent
 
 ## Privacy
 

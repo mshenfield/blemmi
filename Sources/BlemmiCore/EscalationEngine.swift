@@ -2,28 +2,28 @@ import Foundation
 
 /// Escalation tiers when the user lingers on a distracting app or website.
 public enum EscalationTier: Int, Codable, Comparable, Sendable {
-    /// On-task. Calm Blemmi sits quietly in the corner.
+    /// On-task. Calm Blemmi sits quietly writing in the corner.
     case calm = 0
-    /// 1-4s off-task. Blemmi squints, brandishes club/shield, shakes, scolds.
+    /// 1-4s off-task. Blemmi grabs club & red buckler and stares.
     case warning = 1
-    /// 5-11s off-task. A nun or gargoyle/marginalia figure appears; lights begin to dim.
+    /// 5-11s off-task. Candle-snuffer Blemmi dims the lights; pointing Blemmi & Gargoyle arrive.
     case admonition = 2
-    /// 12-21s off-task. Blemmyes, nuns, and gargoyles multiply across the screen.
+    /// 12-21s off-task. Blemmyes multiply across the screen with medieval monsters.
     case multiplying = 3
-    /// 22s+ off-task. Full Cloister Siege: heavy dimming + crowded medieval swarm.
+    /// 22s+ off-task. Full Bestiary Siege: heavy twilight + crowded Blemmye & monster swarm.
     case siege = 4
 
     public static func < (lhs: EscalationTier, rhs: EscalationTier) -> Bool {
         lhs.rawValue < rhs.rawValue
     }
 
-    /// Screen dimming opacity (0.0 = clear, up to 0.58 = heavy cloister twilight).
+    /// Screen dimming opacity (0.0 = clear, up to 0.58 = heavy twilight).
     public var dimOpacity: Double {
         switch self {
         case .calm: return 0.0
         case .warning: return 0.0
-        case .admonition: return 0.22
-        case .multiplying: return 0.40
+        case .admonition: return 0.24
+        case .multiplying: return 0.42
         case .siege: return 0.58
         }
     }
@@ -40,7 +40,7 @@ public enum EscalationTier: Int, Codable, Comparable, Sendable {
     }
 }
 
-/// A spawned medieval admonisher floating on screen at normalized coordinates (0.08...0.92).
+/// A spawned medieval admonisher floating on screen at normalized coordinates (0.12...0.88).
 public struct SpawnedFigure: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let character: CharacterID
@@ -72,13 +72,13 @@ public struct SpawnedFigure: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Deterministic, testable state machine driving Blemmi's escalating blocking antics.
+/// Deterministic, testable state machine driving Blemmi's escalating blocking scenarios.
 public struct EscalationEngine: Equatable, Sendable {
     public static let maxSwarmFigures = 14
 
     public private(set) var tier: EscalationTier = .calm
     public private(set) var distractedStreakSeconds: Int = 0
-    public private(set) var cornerCharacter: CharacterID = .blemmiCalm
+    public private(set) var cornerCharacter: CharacterID = .blemmiWorking
     public private(set) var cornerMessage: String? = nil
     public private(set) var activeReason: DistractionReason? = nil
     public private(set) var spawnedFigures: [SpawnedFigure] = []
@@ -104,16 +104,19 @@ public struct EscalationEngine: Equatable, Sendable {
             activeReason = nil
             spawnedFigures.removeAll()
             tier = .calm
-            cornerCharacter = .blemmiCalm
 
             if wasDistracted {
+                cornerCharacter = .blemmiDone
                 cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.returnToTask, seed: stepSeed)
                 recoveryMessageSecondsRemaining = 3
             } else if recoveryMessageSecondsRemaining > 0 {
                 recoveryMessageSecondsRemaining -= 1
                 if recoveryMessageSecondsRemaining == 0 {
+                    cornerCharacter = .blemmiWorking
                     cornerMessage = nil
                 }
+            } else {
+                cornerCharacter = .blemmiWorking
             }
             return false
 
@@ -131,24 +134,24 @@ public struct EscalationEngine: Equatable, Sendable {
 
             switch newTier {
             case .calm:
-                cornerCharacter = .blemmiCalm
+                cornerCharacter = .blemmiWorking
             case .warning:
-                cornerCharacter = .blemmiAnnoyed
+                cornerCharacter = .blemmiWatching
                 if previousTier == .calm || distractedStreakSeconds == 3 {
                     cornerMessage = warningLine(for: reason)
                 }
             case .admonition:
-                cornerCharacter = .blemmiAnnoyed
+                cornerCharacter = .blemmiTorch
                 if previousTier < .admonition {
-                    cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiAnnoyed.quips, seed: stepSeed)
+                    cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiTorch.quips, seed: stepSeed)
                 }
             case .multiplying:
-                cornerCharacter = .blemmiAngry
+                cornerCharacter = .blemmiCharging
                 if previousTier < .multiplying {
-                    cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiAngry.quips, seed: stepSeed)
+                    cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiCharging.quips, seed: stepSeed)
                 }
             case .siege:
-                cornerCharacter = .blemmiAngry
+                cornerCharacter = .blemmiCharging
                 if previousTier < .siege || distractedStreakSeconds % 7 == 0 {
                     cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.siegeLines, seed: stepSeed)
                 }
@@ -165,7 +168,7 @@ public struct EscalationEngine: Equatable, Sendable {
         }
     }
 
-    /// Clicking/poking a spawned figure makes it multiply (classic Kiki-style cheeky response).
+    /// Clicking/poking a spawned figure multiplies Blemmi immediately.
     @discardableResult
     public mutating func pokeFigure() -> SpawnedFigure? {
         guard tier >= .warning else { return nil }
@@ -178,10 +181,11 @@ public struct EscalationEngine: Equatable, Sendable {
         let figure = makeFigure(
             index: spawnedFigures.count,
             tier: max(tier, .admonition),
+            overrideCharacter: (bonusPokeSpawns % 2 == 0) ? .blemmiPointing : .blemmiCharging,
             overrideCaption: AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed)
         )
         spawnedFigures.append(figure)
-        cornerCharacter = .blemmiAngry
+        cornerCharacter = .blemmiCharging
         cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed + 1)
         return figure
     }
@@ -190,7 +194,7 @@ public struct EscalationEngine: Equatable, Sendable {
     public mutating func reset() {
         tier = .calm
         distractedStreakSeconds = 0
-        cornerCharacter = .blemmiCalm
+        cornerCharacter = .blemmiWorking
         cornerMessage = nil
         activeReason = nil
         spawnedFigures.removeAll()
@@ -213,14 +217,11 @@ public struct EscalationEngine: Equatable, Sendable {
         case .calm, .warning:
             return 0
         case .admonition:
-            // 1 at 5s, 2 at 8s
             return seconds >= 8 ? 2 : 1
         case .multiplying:
-            // Grows every 3s from 3 up to 6
             let extra = (seconds - 12) / 3
             return min(6, 3 + max(0, extra))
         case .siege:
-            // Grows steadily up to maxSwarmFigures
             let extra = (seconds - 22) / 3
             return min(Self.maxSwarmFigures, 7 + max(0, extra))
         }
@@ -232,33 +233,39 @@ public struct EscalationEngine: Equatable, Sendable {
             if stepSeed % 2 == 0 {
                 return "\(appName.lowercased())? no."
             }
-            return AdmonitionLines.pick(from: CharacterID.blemmiAnnoyed.quips, seed: stepSeed)
+            return AdmonitionLines.pick(from: CharacterID.blemmiWatching.quips, seed: stepSeed)
         case .disallowedSite(_, let domain):
             if stepSeed % 2 == 0 {
                 return "\(domain)? really?"
             }
-            return AdmonitionLines.pick(from: CharacterID.blemmiAnnoyed.quips, seed: stepSeed)
+            return AdmonitionLines.pick(from: CharacterID.blemmiWatching.quips, seed: stepSeed)
         case .unknownSiteInBrowser:
             return "wrong tab."
         }
     }
 
-    private func makeFigure(index: Int, tier: EscalationTier, overrideCaption: String? = nil) -> SpawnedFigure {
-        // First figure in admonition is always a Nun (diverse orders) or Gargoyle/Weirdo,
-        // then we mix the full medieval cast + furious multiplying Blemmyes!
+    private func makeFigure(
+        index: Int,
+        tier: EscalationTier,
+        overrideCharacter: CharacterID? = nil,
+        overrideCaption: String? = nil
+    ) -> SpawnedFigure {
+        // Primarily Blemmi: first admonisher is pointing Blemmi, second is the Cathedral Gargoyle,
+        // followed by a Blemmye-heavy mix with the medieval bestiary monsters.
         let character: CharacterID
-        if index == 0 {
-            let pool = CharacterID.nunPool
-            character = pool[abs(stepSeed + totalDistractionEpisodes) % pool.count]
+        if let overrideCharacter {
+            character = overrideCharacter
+        } else if index == 0 {
+            character = .blemmiPointing
         } else if index == 1 {
-            let weirdos: [CharacterID] = [.gargoyle, .churchGrotesque]
-            character = weirdos[abs(stepSeed + index) % weirdos.count]
+            character = .gargoyle
+        } else if index == 2 {
+            character = .blemmiCharging
         } else {
             let pool = CharacterID.admonisherPool
             character = pool[abs(stepSeed * 3 + index * 5) % pool.count]
         }
 
-        // Golden-ratio quasi-random placement so figures spread neatly across screen without stacking on one spot.
         let goldenX = Double((index * 37 + stepSeed * 13) % 100) / 100.0
         let goldenY = Double((index * 53 + stepSeed * 17) % 100) / 100.0
         let x = 0.12 + goldenX * 0.76

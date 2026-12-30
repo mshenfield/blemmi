@@ -18,7 +18,7 @@ struct CastAndHelpView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("The Cast")
                             .font(.system(size: 16, weight: .bold, design: .rounded))
-                        Text("Blemmyes, cathedral weirdos, and five orders of nuns.")
+                        Text("Blemmi across 6 poses, plus a cathedral gargoyle and medieval bestiary monsters.")
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                     }
@@ -57,8 +57,8 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Blocking", value: "Allow only the apps and sites for one task. Anything else summons the cast.")
-                    HelpRow(key: "Escalation", value: "1s: side-eye. 5s: nun or gargoyle + dim lights. 12s: multiplying. 22s: abbey siege.")
+                    HelpRow(key: "Blocking", value: "Allow only the apps and sites for one task. Anything else summons Blemmi and the bestiary.")
+                    HelpRow(key: "Escalation", value: "1s: watching. 5s: candle-snuffer dims lights + admonishing Blemmi. 12s: multiplying + gargoyle. 22s: bestiary siege.")
                     HelpRow(key: "Poking", value: "Clicking a figure spawns another. Return to an allowed app to dismiss them.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")

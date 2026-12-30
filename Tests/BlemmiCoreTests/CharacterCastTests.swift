@@ -3,8 +3,9 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 10)
-        XCTAssertEqual(CharacterID.nunPool.count, 5)
+        XCTAssertEqual(CharacterID.allCases.count, 11)
+        XCTAssertEqual(CharacterID.blemmyePoses.count, 6)
+        XCTAssertEqual(CharacterID.monsterPool.count, 5)
 
         for character in CharacterID.allCases {
             XCTAssertFalse(character.displayName.isEmpty, "Missing display name for \(character)")
@@ -15,7 +16,6 @@ final class CharacterCastTests: XCTestCase {
     }
 
     func testAllBundledSpriteFilesExistInRepository() {
-        // Locate package root relative to this test file: Tests/BlemmiCoreTests/CharacterCastTests.swift
         let testFileURL = URL(fileURLWithPath: #filePath)
         let repoRoot = testFileURL
             .deletingLastPathComponent()
