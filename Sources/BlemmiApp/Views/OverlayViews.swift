@@ -32,7 +32,8 @@ struct SpeechBubbleView: View {
 }
 
 /// Floating corner companion (Blemmi) driven by the crisp zero-fade cel Hub-Pose Transition Graph.
-/// Clicking Blemmi plays a silent reaction (concerned look up or club shake) without a speech bubble.
+/// Pinned to a fixed 260x320 bottom-aligned frame so standing up or showing a speech bubble grows
+/// upward inside the panel and never shifts Blemmi below the bottom edge of the screen.
 @MainActor
 struct CornerCompanionView: View {
     @Bindable var appState: AppState
@@ -50,17 +51,22 @@ struct CornerCompanionView: View {
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
             }
 
-            CharacterSpriteView(
-                character: appState.escalation.cornerCharacter,
-                size: 126 * appState.escalation.cornerScale,
-                clipFrame: appState.escalation.cornerClipFrame
-            )
-            .scaleEffect(
-                x: appState.escalation.cornerScaleX,
-                y: appState.escalation.cornerScaleY,
-                anchor: .bottom
-            )
-            .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
+            // Fixed-height bottom-aligned sprite stage so standing up grows UPWARD with feet locked in place
+            ZStack(alignment: .bottom) {
+                CharacterSpriteView(
+                    character: appState.escalation.cornerCharacter,
+                    size: 126 * appState.escalation.cornerScale,
+                    clipFrame: appState.escalation.cornerClipFrame
+                )
+                .scaleEffect(
+                    x: appState.escalation.cornerScaleX,
+                    y: appState.escalation.cornerScaleY,
+                    anchor: .bottom
+                )
+                .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
+            }
+            .frame(width: 170, height: 162, alignment: .bottom)
+            .contentShape(Rectangle())
             .onTapGesture {
                 appState.clickCompanion()
             }
@@ -112,7 +118,13 @@ struct CornerCompanionView: View {
                     .stroke(Color(red: 0.85, green: 0.74, blue: 0.55).opacity(0.45), lineWidth: 1)
             )
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(
+            width: OverlayCoordinator.companionWidth,
+            height: OverlayCoordinator.companionHeight,
+            alignment: .bottom
+        )
         .animation(.easeInOut(duration: 0.16), value: appState.escalation.cornerMessage)
     }
 }
@@ -138,16 +150,16 @@ struct StageOverlayView: View {
                                     .fill(
                                         RadialGradient(
                                             colors: [
-                                                Color(red: 1.0, green: 0.84, blue: 0.44).opacity(0.54),
-                                                Color(red: 0.96, green: 0.62, blue: 0.22).opacity(0.22),
+                                                Color(red: 1.0, green: 0.84, blue: 0.44).opacity(0.72),
+                                                Color(red: 0.96, green: 0.58, blue: 0.18).opacity(0.34),
                                                 .clear
                                             ],
                                             center: .center,
-                                            startRadius: 4,
-                                            endRadius: spriteSize * 0.92
+                                            startRadius: 6,
+                                            endRadius: spriteSize * 1.05
                                         )
                                     )
-                                    .frame(width: spriteSize * 1.85, height: spriteSize * 1.85)
+                                    .frame(width: spriteSize * 2.05, height: spriteSize * 2.05)
                                     .offset(y: actor.orbPhase > 0.5 ? 0 : -spriteSize * 0.16)
                             }
 
@@ -158,15 +170,15 @@ struct StageOverlayView: View {
                                         RadialGradient(
                                             colors: [
                                                 Color(red: 1.0, green: 0.98, blue: 0.86),
-                                                Color(red: 1.0, green: 0.78, blue: 0.28).opacity(0.85),
+                                                Color(red: 1.0, green: 0.78, blue: 0.28).opacity(0.90),
                                                 .clear
                                             ],
                                             center: .center,
                                             startRadius: 2,
-                                            endRadius: max(18, spriteSize * 0.46)
+                                            endRadius: max(20, spriteSize * 0.48)
                                         )
                                     )
-                                    .frame(width: max(36, spriteSize * 0.92), height: max(36, spriteSize * 0.92))
+                                    .frame(width: max(40, spriteSize * 0.96), height: max(40, spriteSize * 0.96))
                                     .opacity(actor.orbPhase)
                             }
 
@@ -179,7 +191,7 @@ struct StageOverlayView: View {
                                 )
                                 .scaleEffect(x: actor.scaleX, y: actor.scaleY, anchor: .bottom)
                                 .rotationEffect(.degrees(actor.rotationDegrees))
-                                .shadow(color: .black.opacity(0.30), radius: 9, x: 0, y: 4)
+                                .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 4)
                                 .opacity(spriteOpacity)
                             }
                         }
@@ -205,26 +217,35 @@ struct StageOverlayView: View {
     }
 }
 
-/// Full-screen click-through vignette dimming ("flips your lights" / cloister twilight).
+/// Full-screen click-through cloister blackout / twilight dimmer reactive to AppState.
+/// During Candlelight, darkens to near-opaque medieval midnight (0.96) so the distracting screen
+/// behind the sea of flickering beeswax candles is genuinely obscured.
 @MainActor
 struct CloisterDimmerView: View {
-    let opacity: Double
+    @Bindable var appState: AppState
+
+    private var effectiveOpacity: Double {
+        let dimEnabled = appState.activeConfig?.dimScreenOnDistraction ?? appState.dimScreenOnDistraction
+        let forceForCandlelight = appState.escalation.activeScenario == .candlelight
+        return (dimEnabled || forceForCandlelight) ? appState.escalation.effectiveDimOpacity : 0.0
+    }
 
     var body: some View {
+        let op = effectiveOpacity
         ZStack {
-            Color(red: 0.08, green: 0.05, blue: 0.04)
-                .opacity(opacity)
+            Color(red: 0.04, green: 0.025, blue: 0.02)
+                .opacity(op)
             RadialGradient(
                 colors: [
-                    .clear,
-                    Color(red: 0.14, green: 0.04, blue: 0.03).opacity(opacity * 0.75)
+                    Color(red: 0.09, green: 0.05, blue: 0.02).opacity(op * 0.45),
+                    Color(red: 0.06, green: 0.02, blue: 0.015).opacity(min(0.98, op * 0.85))
                 ],
                 center: .center,
-                startRadius: 200,
-                endRadius: 900
+                startRadius: 160,
+                endRadius: 960
             )
         }
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.45), value: opacity)
+        .animation(.easeInOut(duration: 0.25), value: op)
     }
 }

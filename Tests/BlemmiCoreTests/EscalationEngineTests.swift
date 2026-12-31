@@ -189,7 +189,8 @@ final class EscalationEngineTests: XCTestCase {
         }
         XCTAssertTrue(sawFlameOrb)
         XCTAssertTrue(sawSettledCandle)
-        XCTAssertGreaterThanOrEqual(maxCandles, 20)
+        XCTAssertGreaterThanOrEqual(maxCandles, 40)
+        XCTAssertGreaterThanOrEqual(candles.effectiveDimOpacity, 0.94, "Candlelight should darken screen deeply enough to block content behind it")
         XCTAssertEqual(candles.cornerStandProgress, 0.0, accuracy: 0.01)
 
         var stack = EscalationEngine(seed: 8)

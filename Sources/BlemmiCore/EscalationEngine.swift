@@ -242,17 +242,18 @@ public struct EscalationEngine: Equatable, Sendable {
         !stageActors.isEmpty
     }
 
-    /// Effective screen dimming opacity (Candlelight dims deeper smoothly).
+    /// Effective screen dimming opacity (Candlelight deepens to near-opaque cloister night so it truly blocks the screen).
     public var effectiveDimOpacity: Double {
         if activeExit != nil {
             let fade = max(0.0, 1.0 - (exitElapsed / Self.exitDurationSeconds))
-            let base = activeScenario == .candlelight ? 0.64 : tier.dimOpacity
+            let base = activeScenario == .candlelight ? 0.96 : tier.dimOpacity
             return base * fade
         }
         guard tier >= .admonition else { return tier.dimOpacity }
         if activeScenario == .candlelight {
-            let ramp = easeInOutQuad(min(1.0, scenarioElapsed / 2.2))
-            return lerp(0.18, 0.64, ramp)
+            let quickRamp = easeInOutQuad(min(1.0, scenarioElapsed / 2.6))
+            let deepRamp = easeInOutQuad(min(1.0, max(0.0, (scenarioElapsed - 2.6) / 4.0)))
+            return lerp(0.42, 0.88, quickRamp) + lerp(0.0, 0.08, deepRamp)
         }
         return tier.dimOpacity
     }
@@ -701,24 +702,37 @@ public struct EscalationEngine: Equatable, Sendable {
 
     /// Blocking Tactic 1 (Candlelight):
     /// Corner Blemmi stays sitting & reading while launching glowing golden candle flames in quick succession
-    /// across the dimmed screen.
+    /// across the darkened screen, filling the entire viewport with a dense sea of large flickering candles.
     private func buildCandlelightActors(t: Double) -> [StageActor] {
         let candleSlots: [(x: Double, y: Double, scale: Double)] = [
-            (0.74, 0.72, 0.80), (0.62, 0.64, 0.78), (0.50, 0.54, 0.84),
-            (0.38, 0.66, 0.76), (0.70, 0.46, 0.76), (0.56, 0.36, 0.78),
-            (0.42, 0.42, 0.80), (0.28, 0.54, 0.78), (0.78, 0.28, 0.74),
-            (0.64, 0.20, 0.74), (0.48, 0.22, 0.76), (0.32, 0.28, 0.76),
-            (0.18, 0.40, 0.78), (0.22, 0.72, 0.80), (0.52, 0.78, 0.82),
-            (0.66, 0.82, 0.78), (0.36, 0.82, 0.78), (0.14, 0.62, 0.78),
-            (0.12, 0.24, 0.74), (0.84, 0.56, 0.76), (0.86, 0.16, 0.72),
-            (0.72, 0.12, 0.72), (0.56, 0.12, 0.74), (0.40, 0.14, 0.74),
-            (0.24, 0.14, 0.74), (0.08, 0.44, 0.76), (0.10, 0.80, 0.80),
-            (0.46, 0.66, 0.82), (0.60, 0.50, 0.80), (0.28, 0.38, 0.78)
+            // Wave 1: immediate center-screen blackout blanket
+            (0.50, 0.50, 1.48), (0.62, 0.56, 1.42), (0.38, 0.54, 1.44),
+            (0.54, 0.38, 1.38), (0.42, 0.40, 1.40), (0.68, 0.44, 1.36),
+            (0.30, 0.46, 1.38), (0.58, 0.68, 1.46), (0.44, 0.68, 1.46),
+            (0.72, 0.66, 1.42), (0.28, 0.64, 1.44), (0.50, 0.26, 1.32),
+            // Wave 2: dense staggered fill across mid-screen and edges
+            (0.64, 0.28, 1.30), (0.36, 0.28, 1.32), (0.78, 0.36, 1.34),
+            (0.20, 0.36, 1.34), (0.82, 0.54, 1.38), (0.16, 0.54, 1.40),
+            (0.84, 0.72, 1.42), (0.16, 0.72, 1.44), (0.66, 0.80, 1.48),
+            (0.52, 0.82, 1.50), (0.36, 0.82, 1.48), (0.22, 0.82, 1.46),
+            (0.76, 0.20, 1.26), (0.58, 0.16, 1.26), (0.42, 0.16, 1.26),
+            (0.24, 0.20, 1.26),
+            // Wave 3: full-viewport wall-to-wall overlapping sea of candles
+            (0.90, 0.24, 1.28), (0.10, 0.24, 1.28), (0.92, 0.44, 1.34),
+            (0.08, 0.44, 1.34), (0.92, 0.64, 1.38), (0.08, 0.64, 1.40),
+            (0.08, 0.84, 1.44), (0.88, 0.12, 1.22), (0.70, 0.10, 1.22),
+            (0.50, 0.10, 1.24), (0.32, 0.10, 1.22), (0.14, 0.12, 1.22),
+            (0.46, 0.46, 1.44), (0.58, 0.46, 1.42), (0.34, 0.48, 1.42),
+            (0.74, 0.52, 1.40), (0.24, 0.52, 1.42), (0.48, 0.62, 1.48),
+            (0.64, 0.64, 1.46), (0.34, 0.66, 1.46), (0.78, 0.78, 1.48),
+            (0.44, 0.76, 1.50), (0.60, 0.76, 1.50), (0.28, 0.76, 1.48),
+            (0.56, 0.30, 1.34), (0.44, 0.30, 1.34), (0.70, 0.34, 1.34),
+            (0.28, 0.34, 1.34)
         ]
 
         let candleSprites: [CharacterID] = [.candle1, .candle2, .candle3]
-        let cadence = 0.32
-        let floatDuration = 0.78
+        let cadence = 0.22
+        let floatDuration = 0.66
         let startX = cornerOriginX
         let startY = cornerOriginY
 
@@ -739,8 +753,8 @@ public struct EscalationEngine: Equatable, Sendable {
                 let curX = lerp(startX, slot.x, p)
                 let arcLift = sin(rawP * .pi) * 0.08
                 let curY = lerp(startY, slot.y, p) - arcLift
-                let orbPhase = rawP < 0.50 ? 1.0 : max(0.0, 1.0 - (rawP - 0.50) / 0.50)
-                let curScale = lerp(0.22, slot.scale, easeOutCubic(rawP))
+                let orbPhase = rawP < 0.45 ? 1.0 : max(0.0, 1.0 - (rawP - 0.45) / 0.55)
+                let curScale = lerp(0.28, slot.scale, easeOutCubic(rawP))
 
                 result.append(StageActor(
                     id: "candle-\(idx)",
@@ -752,7 +766,7 @@ public struct EscalationEngine: Equatable, Sendable {
                     zIndex: 5.0 + Double(idx) * 0.01,
                     hasCandleGlow: true,
                     orbPhase: orbPhase,
-                    opacity: min(1.0, age / 0.12)
+                    opacity: min(1.0, age / 0.10)
                 ))
             } else {
                 result.append(StageActor(
@@ -762,7 +776,7 @@ public struct EscalationEngine: Equatable, Sendable {
                     y: slot.y,
                     scale: slot.scale,
                     isFlipped: idx % 2 == 1,
-                    zIndex: 1.5 + slot.y * 2.0,
+                    zIndex: 1.5 + slot.y * 2.0 + Double(idx) * 0.001,
                     hasCandleGlow: true,
                     orbPhase: 0.0,
                     opacity: 1.0
