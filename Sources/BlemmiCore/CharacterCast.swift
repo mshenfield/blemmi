@@ -156,7 +156,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiWatching: return "Blemmi (Watching)"
         case .blemmiPointing: return "Blemmi (Pointing)"
         case .blemmiTorch: return "Blemmi (Lights Out)"
-        case .blemmiCharging: return "Blemmi (Marching)"
+        case .blemmiCharging: return "Blemmi (Leaping)"
         case .blemmiBrace: return "Blemmi (Stack Base)"
         case .blemmiCartwheel1, .blemmiCartwheel2: return "Blemmi (Cartwheel)"
         case .angelCarry1, .angelCarry2: return "Carrier Angel"
@@ -176,7 +176,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiReachCup, .blemmiCup1, .blemmiCup2, .blemmiCup3:
             return "Unhurriedly lifts and sips a warm clay cup."
         case .blemmiConjure1, .blemmiConjure2:
-            return "Sends glowing candlelight from its palm to expand into candles."
+            return "Sends glowing candle flames out to expand into beeswax candles."
         case .blemmiDone:
             return "Laurel sprig when you return to your task."
         case .blemmiWatching:
@@ -186,13 +186,13 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiTorch:
             return "Candle-snuffer and taper. Dims the lights."
         case .blemmiCharging:
-            return "Marches briskly into formation."
+            return "Bounds briskly into stack formation."
         case .blemmiBrace:
             return "Stacks shoulder-to-shoulder into growing walls."
         case .blemmiCartwheel1, .blemmiCartwheel2:
             return "Smoothly cartwheels off screen when you get back to work."
         case .angelCarry1, .angelCarry2:
-            return "Swoops from the top of the screen to drop or carry Blemmis away."
+            return "Swoops from the top of the screen to carry Blemmis away."
         case .candle1, .candle2, .candle3:
             return "Flickering beeswax taper in hammered brass chamberstick."
         }

@@ -68,6 +68,8 @@ public struct SessionConfig: Codable, Equatable, Sendable {
     public var strictness: StrictnessMode
     public var playSounds: Bool
     public var dimScreenOnDistraction: Bool
+    public var enabledScenarios: [BlockingScenario]
+    public var enabledExits: [ExitChoreography]
 
     public init(
         task: String,
@@ -79,7 +81,9 @@ public struct SessionConfig: Codable, Equatable, Sendable {
         allowAllSitesInAllowedBrowsers: Bool = false,
         strictness: StrictnessMode = .normal,
         playSounds: Bool = true,
-        dimScreenOnDistraction: Bool = true
+        dimScreenOnDistraction: Bool = true,
+        enabledScenarios: [BlockingScenario] = BlockingScenario.allCases,
+        enabledExits: [ExitChoreography] = ExitChoreography.allCases
     ) {
         self.task = task
         self.durationSeconds = max(60, durationSeconds)
@@ -91,6 +95,8 @@ public struct SessionConfig: Codable, Equatable, Sendable {
         self.strictness = strictness
         self.playSounds = playSounds
         self.dimScreenOnDistraction = dimScreenOnDistraction
+        self.enabledScenarios = enabledScenarios
+        self.enabledExits = enabledExits
     }
 
     /// True when the active session needs to inspect frontmost browser tab URLs.

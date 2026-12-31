@@ -34,14 +34,55 @@ struct CastAndHelpView: View {
                     }
                 }
 
-                // Quick scenario & exit testers
+                // Quick scenario & exit configurator + desktop testers
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Test scenarios on your desktop")
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("Animations & desktop preview")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
+                        HStack(spacing: 12) {
+                            Text("Enabled:")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(BlockingScenario.allCases) { scenario in
+                                Toggle(
+                                    scenario.label,
+                                    isOn: Binding(
+                                        get: { appState.isScenarioEnabled(scenario) },
+                                        set: { _ in appState.toggleScenario(scenario) }
+                                    )
+                                )
+                                .toggleStyle(.checkbox)
+                                .font(.system(size: 11))
+                            }
+                            Spacer()
+                        }
+
+                        HStack(spacing: 12) {
+                            Text("Exits:")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(ExitChoreography.allCases) { exit in
+                                Toggle(
+                                    exit.label,
+                                    isOn: Binding(
+                                        get: { appState.isExitEnabled(exit) },
+                                        set: { _ in appState.toggleExit(exit) }
+                                    )
+                                )
+                                .toggleStyle(.checkbox)
+                                .font(.system(size: 11))
+                            }
+                            Spacer()
+                        }
+
+                        Divider()
+
                         HStack(spacing: 6) {
+                            Text("Preview:")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
                             ForEach(BlockingScenario.allCases) { scenario in
                                 Button(scenario.label) {
                                     appState.startPreview(scenario: scenario, exit: previewExit)
@@ -54,7 +95,7 @@ struct CastAndHelpView: View {
                         }
 
                         HStack(spacing: 8) {
-                            Text("Exit:")
+                            Text("Preview exit:")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             Picker("", selection: $previewExit) {
@@ -95,9 +136,9 @@ struct CastAndHelpView: View {
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
                     HelpRow(key: "Idle", value: "Slowly reads & settles pages, swings its club, or sips its warm cup—switching randomly roughly every 7 minutes.")
-                    HelpRow(key: "Blocking", value: "Stands up taller and triggers rotating tactics: Candlelight (palm orb expands into glowing candles), Growing Stack (Blemmis march & jump until screen is covered), or Blemmi March (Angels drop Blemmis who march along the bottom).")
-                    HelpRow(key: "Exits", value: "Returning to work randomly dismisses Blemmis via smooth Cartwheel off-screen or Angel carry-away.")
-                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted marches another Blemmi in from the screen edge.")
+                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner Blemmi stays sitting & reading while sending out candle flames in quick succession to cover the screen) and Growing Stack (Blemmis bound in and leap into bigger shapes until the screen is covered).")
+                    HelpRow(key: "Exits", value: "Configurable exits when returning to work: smooth Cartwheel off-screen and/or Angel carry-away.")
+                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted sends another Blemmi bounding in from the screen edge.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Modes", value: "Defaults to blocking specific websites (all apps allowed). Optional toggle below switches to traditional allowed-apps mode; macOS system apps are always allowed.")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")

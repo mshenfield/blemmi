@@ -33,7 +33,6 @@ public enum EscalationTier: Int, Codable, Comparable, Sendable {
 public enum BlockingScenario: String, Codable, CaseIterable, Identifiable, Sendable {
     case candlelight
     case pyramid
-    case angelDrop
 
     public var id: String { rawValue }
 
@@ -41,21 +40,18 @@ public enum BlockingScenario: String, Codable, CaseIterable, Identifiable, Senda
         switch self {
         case .candlelight: return "Candlelight"
         case .pyramid: return "Growing Stack"
-        case .angelDrop: return "Blemmi March"
         }
     }
 
     public var summary: String {
         switch self {
-        case .candlelight: return "Dims screen, lights floating palm-orb candles, stands up, and keeps conjuring."
-        case .pyramid: return "Blemmis march in, jump smoothly, and keep stacking into bigger shapes until screen is covered."
-        case .angelDrop: return "Angels lower Blemmis from above who then march smoothly across the bottom of the screen."
+        case .candlelight: return "Dims screen while corner Blemmi stays sitting & reading, sending out candle flames in quick succession to cover the screen."
+        case .pyramid: return "Blemmis bound in from the edges, jump smoothly, and stack into bigger shapes until the screen is covered."
         }
     }
 }
 
 /// Dismissal choreography played when the user returns to work or closes the distracting window.
-/// Randomly switches between smooth Angel carry and smooth Cartwheel.
 public enum ExitChoreography: String, Codable, CaseIterable, Identifiable, Sendable {
     case cartwheelOff
     case angelCarryOff
@@ -86,10 +82,10 @@ public struct StageActor: Identifiable, Equatable, Sendable {
     public var isFlipped: Bool
     public var caption: String?
     public var zIndex: Double
-    /// When true (conjured candles / orbs), renders a warm golden radial candlelight glow behind the sprite.
+    /// When true (conjured candles / flames), renders a warm golden radial candlelight glow behind the sprite.
     public var hasCandleGlow: Bool
-    /// `0.0` = solid sprite; `1.0` = pure glowing golden candlelight orb floating out of Blemmi's palm,
-    /// smoothly decreasing `1.0 -> 0.0` as the orb expands into a full flickering beeswax candle.
+    /// `0.0` = solid sprite; `1.0` = pure glowing golden candle flame floating out from corner Blemmi,
+    /// smoothly decreasing `1.0 -> 0.0` as the flame expands into a full flickering beeswax candle.
     public var orbPhase: Double
     /// Opacity for gentle fade-in / candle snuff-out.
     public var opacity: Double
@@ -152,12 +148,11 @@ private struct ExitSnapshotActor: Equatable, Sendable {
 }
 
 /// Deterministic, 30 Hz smooth animation & physics state machine:
-/// - Smooth 5-frame reading with page settle, slow laconic activities switching randomly every ~10 min
+/// - Smooth 5-frame reading with page settle, slow laconic activities switching randomly every ~7 min
 /// - Seamless stand-up & scale-up uncrouching when warning/scolding
-/// - Stateful physical entries (marching in from edges or carried down by Angels — zero pop-ins)
-/// - Smooth palm-orb-to-candle expansion + stand-up during Candlelight Reading
-/// - Smooth marching + squash-and-stretch jumping into ever-growing screen-covering stacks
-/// - Smooth 30 Hz proportion-preserving cartwheel & Angel carry exits
+/// - Corner-launched Candlelight (corner Blemmi stays sitting & reading while sending out flames in quick succession)
+/// - Growing Stack (Blemmis bound in from edges and leap smoothly into screen-covering shapes)
+/// - Configurable blocking animations & smooth 30 Hz proportion-preserving cartwheel / Angel carry exits
 public struct EscalationEngine: Equatable, Sendable {
     public static let maxPokeActors = 8
     /// Smooth 30 Hz simulation step (33.3ms) for buttery motion across all animations.
@@ -191,20 +186,28 @@ public struct EscalationEngine: Equatable, Sendable {
     public private(set) var cornerScaleX: Double = 1.0
     public private(set) var cornerScaleY: Double = 1.0
 
+    /// Live normalized screen coordinates of the corner Blemmi (updated by OverlayCoordinator, defaults bottom-right).
+    public var cornerOriginX: Double = 0.90
+    public var cornerOriginY: Double = 0.84
+
     public private(set) var currentSeatedActivity: SeatedActivity = .reading
     public private(set) var nextSeatedActivity: SeatedActivity? = nil
-    public private(set) var activeScenario: BlockingScenario = .candlelight
+    public private(set) var activeScenario: BlockingScenario? = .candlelight
     public private(set) var activeExit: ExitChoreography? = nil
     public private(set) var stageActors: [StageActor] = []
+
+    /// Configurable enabled blocking tactics and exits (defaults to all enabled).
+    public var enabledScenarios: [BlockingScenario] = BlockingScenario.allCases
+    public var enabledExits: [ExitChoreography] = ExitChoreography.allCases
 
     /// Optional forced scenario / exit for previewing a specific routine.
     public var preferredScenario: BlockingScenario? = nil
     public var preferredExit: ExitChoreography? = nil
 
     private var stepSeed: Int = 0
-    private var rngState: UInt64 = 0x5EED_B1E3_1500
+    private var rngState: UInt64 = 0x5EED_B1E3_1600
     private var activityElapsed: Double = 0.0
-    private var currentActivityLimitSeconds: Double = 600.0
+    private var currentActivityLimitSeconds: Double = 420.0
     private var transitionElapsed: Double? = nil
     private var warningAnimElapsed: Double = 0.0
     private var scenarioElapsed: Double = 0.0
@@ -227,7 +230,7 @@ public struct EscalationEngine: Equatable, Sendable {
         activeExit != nil
     }
 
-    /// Effective screen dimming opacity (Candlelight dims deeper smoothly as Blemmi lights candles).
+    /// Effective screen dimming opacity (Candlelight dims deeper smoothly as flames fill the screen).
     public var effectiveDimOpacity: Double {
         if activeExit != nil {
             let fade = max(0.0, 1.0 - (exitElapsed / Self.exitDurationSeconds))
@@ -236,7 +239,7 @@ public struct EscalationEngine: Equatable, Sendable {
         }
         guard tier >= .admonition else { return tier.dimOpacity }
         if activeScenario == .candlelight {
-            let ramp = easeInOutQuad(min(1.0, scenarioElapsed / 2.4))
+            let ramp = easeInOutQuad(min(1.0, scenarioElapsed / 2.2))
             return lerp(0.18, 0.64, ramp)
         }
         return tier.dimOpacity
@@ -293,7 +296,13 @@ public struct EscalationEngine: Equatable, Sendable {
                 scenarioElapsed = 0.0
                 warningAnimElapsed = 0.0
                 pokeWalkers.removeAll()
-                activeScenario = preferredScenario ?? Self.scenarioForEpisode(totalDistractionEpisodes)
+                if let preferredScenario {
+                    activeScenario = preferredScenario
+                } else if !enabledScenarios.isEmpty {
+                    activeScenario = enabledScenarios[max(0, totalDistractionEpisodes - 1) % enabledScenarios.count]
+                } else {
+                    activeScenario = nil
+                }
             }
 
             distractedStreakSeconds += 1
@@ -312,7 +321,11 @@ public struct EscalationEngine: Equatable, Sendable {
                 }
             case .admonition:
                 if previousTier < .admonition {
-                    cornerMessage = scenarioOpeningLine(for: activeScenario)
+                    if let activeScenario {
+                        cornerMessage = scenarioOpeningLine(for: activeScenario)
+                    } else {
+                        cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiPointing.quips, seed: stepSeed)
+                    }
                 }
             case .multiplying:
                 if previousTier < .multiplying {
@@ -334,10 +347,11 @@ public struct EscalationEngine: Equatable, Sendable {
         }
     }
 
-    /// Advances smooth 30 Hz physics, stand-up uncrouching, marching, jumping, palm-orb expansion & exits.
+    /// Advances smooth 30 Hz physics, stand-up uncrouching, corner-launched candle flames, jumping stacks & exits.
     public mutating func stepAnimation(dt: Double = EscalationEngine.smoothStepSeconds) {
-        // 1. Smoothly animate corner Blemmi standing up (growing taller) or crouching back down
-        let targetStand: Double = (tier >= .warning) ? 1.0 : 0.0
+        // 1. Corner Blemmi stays sitting & reading during Candlelight; stands taller for warnings & stacks
+        let isCandlelightReading = (tier >= .admonition && activeScenario == .candlelight)
+        let targetStand: Double = (tier >= .warning && !isCandlelightReading) ? 1.0 : 0.0
         let standSpeed: Double = (targetStand > cornerStandProgress) ? (1.0 / 0.55) : (1.0 / 0.65)
         if cornerStandProgress < targetStand {
             cornerStandProgress = min(targetStand, cornerStandProgress + dt * standSpeed)
@@ -345,7 +359,7 @@ public struct EscalationEngine: Equatable, Sendable {
             cornerStandProgress = max(targetStand, cornerStandProgress - dt * standSpeed)
         }
 
-        // Advance any marching poked Blemmis
+        // Advance any bounding poked Blemmis
         for i in pokeWalkers.indices {
             pokeWalkers[i].elapsed += dt
         }
@@ -386,7 +400,7 @@ public struct EscalationEngine: Equatable, Sendable {
         updateCornerPosture()
     }
 
-    /// Clicking/poking corner Blemmi dispatches a real Blemmi that physically marches in from a screen edge!
+    /// Clicking/poking corner Blemmi dispatches a real Blemmi that bounds in smoothly from a screen edge.
     @discardableResult
     public mutating func pokeFigure() -> StageActor? {
         guard tier >= .warning else { return nil }
@@ -466,7 +480,7 @@ public struct EscalationEngine: Equatable, Sendable {
         return all[max(0, episode - 1) % all.count]
     }
 
-    // MARK: - Corner Seamless Stand-Up / Crouch & ~10-Min Core Activity Scheduler
+    // MARK: - Corner Seamless Stand-Up / Crouch & ~7-Min Core Activity Scheduler
 
     private mutating func advanceCalmActivityClock(dt: Double) {
         if let tr = transitionElapsed {
@@ -496,13 +510,18 @@ public struct EscalationEngine: Equatable, Sendable {
 
     private mutating func updateCornerPosture() {
         let p = easeInOutQuad(cornerStandProgress)
-        // Smoothly grow bigger/taller when uncrouching (0.88 seated -> 1.16 standing!)
+        // Smoothly grow bigger/taller when uncrouching (0.88 seated -> 1.16 standing)
         cornerScale = lerp(0.88, 1.16, p)
+
+        let isCandlelightReading = (tier >= .admonition && activeScenario == .candlelight)
 
         if cornerStandProgress <= 0.01 {
             cornerScaleX = 1.0
             cornerScaleY = 1.0
-            if let tr = transitionElapsed, let next = nextSeatedActivity {
+            if isCandlelightReading {
+                // Remains sitting & calmly reading while sending out candle flames!
+                cornerCharacter = SeatedActivity.reading.sampleSprite(atTime: scenarioElapsed)
+            } else if let tr = transitionElapsed, let next = nextSeatedActivity {
                 if tr < 0.55 {
                     cornerCharacter = currentSeatedActivity.reachSprite
                 } else if tr < 1.25 {
@@ -518,7 +537,7 @@ public struct EscalationEngine: Equatable, Sendable {
 
         if cornerStandProgress < 0.99 {
             // Mid-transition crouch <-> stand with subtle organic squash/stretch
-            let rising = (tier >= .warning)
+            let rising = (tier >= .warning && !isCandlelightReading)
             if cornerStandProgress < 0.28 {
                 cornerCharacter = .blemmiSeatedRest
                 cornerScaleX = 1.05
@@ -546,14 +565,10 @@ public struct EscalationEngine: Equatable, Sendable {
             let cycle = warningAnimElapsed.truncatingRemainder(dividingBy: 2.2)
             cornerCharacter = cycle > 1.55 ? .blemmiPointing : .blemmiWatching
         case .admonition:
-            cornerCharacter = activeScenario == .candlelight ? .blemmiTorch : .blemmiPointing
+            cornerCharacter = .blemmiPointing
         case .multiplying, .siege:
             let beat = Int(warningAnimElapsed * 1.4) % 3
-            if activeScenario == .candlelight {
-                cornerCharacter = beat == 0 ? .blemmiTorch : .blemmiWatching
-            } else {
-                cornerCharacter = beat == 0 ? .blemmiCharging : (beat == 1 ? .blemmiPointing : .blemmiWatching)
-            }
+            cornerCharacter = beat == 0 ? .blemmiCharging : (beat == 1 ? .blemmiPointing : .blemmiWatching)
         }
     }
 
@@ -562,41 +577,39 @@ public struct EscalationEngine: Equatable, Sendable {
     private mutating func rebuildStageActors() {
         var actors: [StageActor] = []
 
-        if tier >= .admonition {
+        if tier >= .admonition, let activeScenario {
             switch activeScenario {
             case .candlelight:
                 actors = buildCandlelightActors(t: scenarioElapsed)
             case .pyramid:
                 actors = buildGrowingStackActors(t: scenarioElapsed)
-            case .angelDrop:
-                actors = buildAngelMarchActors(t: scenarioElapsed)
             }
         }
 
-        // Render poked Blemmis physically marching in from off-screen edges
+        // Render poked Blemmis bounding smoothly in from off-screen edges
         for (idx, walker) in pokeWalkers.enumerated() {
-            let walkDur = 1.25
-            let rawP = min(1.0, walker.elapsed / walkDur)
+            let hopDur = 0.95
+            let rawP = min(1.0, walker.elapsed / hopDur)
             let startX = walker.fromLeft ? -0.08 : 1.08
             let curX = lerp(startX, walker.targetX, easeOutCubic(rawP))
             if rawP < 1.0 {
-                let m = marchFrame(phase: walker.elapsed * 5.2 + Double(idx), facingRight: walker.fromLeft)
+                let h = hopInFrame(progress: rawP, facingRight: walker.fromLeft)
                 actors.append(StageActor(
                     id: walker.id,
-                    sprite: m.sprite,
+                    sprite: h.sprite,
                     x: curX,
                     y: walker.targetY,
-                    offsetY: m.bobY,
+                    offsetY: h.arcY,
                     scale: 1.05,
-                    scaleX: m.scaleX,
-                    scaleY: m.scaleY,
-                    rotationDegrees: m.leanDeg,
-                    isFlipped: m.flipped,
-                    caption: rawP > 0.3 ? walker.caption : nil,
+                    scaleX: h.scaleX,
+                    scaleY: h.scaleY,
+                    rotationDegrees: h.tiltDeg,
+                    isFlipped: h.flipped,
+                    caption: rawP > 0.35 ? walker.caption : nil,
                     zIndex: 8.0 + Double(idx) * 0.1
                 ))
             } else {
-                let sway = sin((walker.elapsed - walkDur) * 2.2 + Double(idx)) * 2.5
+                let sway = sin((walker.elapsed - hopDur) * 2.2 + Double(idx)) * 2.5
                 actors.append(StageActor(
                     id: walker.id,
                     sprite: (Int(walker.elapsed * 1.1 + Double(idx)) % 2 == 0) ? .blemmiWatching : .blemmiPointing,
@@ -615,198 +628,91 @@ public struct EscalationEngine: Equatable, Sendable {
     }
 
     /// Blocking Tactic 1 (Candlelight):
-    /// 1. Blemmi physically marches in from the right edge (no pop-in!) and sits down as screen dims.
-    /// 2. Lights first candles: golden candlelight orb spawns right in its raised palm, smoothly floats out
-    ///    in an arc, and expands smoothly into a full glowing flickering beeswax candle!
-    /// 3. Smoothly stands up taller & bigger (`scale 0.90 -> 1.16`), continuing to conjure floating palm-orb candles
-    ///    across the dimmed screen!
+    /// No extra Blemmi spawns on screen. The corner Blemmi already sitting & reading sends out glowing golden
+    /// candle flames in quick succession from its own position, arcing across and covering the dimmed screen
+    /// as each flame expands smoothly into a flickering medieval beeswax candle.
     private func buildCandlelightActors(t: Double) -> [StageActor] {
-        var result: [StageActor] = []
-        let centerX = 0.50
-        let centerY = 0.58
-
-        // Destinations for conjured candles around the dimmed window
-        let candleSlots: [(dx: Double, dy: Double, scale: Double)] = [
-            (0, -108, 0.78),      // Center candle right above/in front of window!
-            (-136, 12, 0.74),
-            (138, 14, 0.74),
-            (-225, 42, 0.76),
-            (228, 40, 0.76),
-            (-96, -54, 0.68),
-            (98, -52, 0.68),
-            (-300, 8, 0.74),
-            (302, 10, 0.74),
-            (-182, -74, 0.68),
-            (184, -72, 0.68),
-            (-262, -46, 0.70),
-            (264, -44, 0.70),
-            (-360, 44, 0.74),
-            (362, 42, 0.74),
-            (0, -190, 0.70)
+        // 30 staggered screen-covering destinations radiating outward from near the corner across the whole display
+        let candleSlots: [(x: Double, y: Double, scale: Double)] = [
+            (0.74, 0.72, 0.80),
+            (0.62, 0.64, 0.78),
+            (0.50, 0.54, 0.84),
+            (0.38, 0.66, 0.76),
+            (0.70, 0.46, 0.76),
+            (0.56, 0.36, 0.78),
+            (0.42, 0.42, 0.80),
+            (0.28, 0.54, 0.78),
+            (0.78, 0.28, 0.74),
+            (0.64, 0.20, 0.74),
+            (0.48, 0.22, 0.76),
+            (0.32, 0.28, 0.76),
+            (0.18, 0.40, 0.78),
+            (0.22, 0.72, 0.80),
+            (0.52, 0.78, 0.82),
+            (0.66, 0.82, 0.78),
+            (0.36, 0.82, 0.78),
+            (0.14, 0.62, 0.78),
+            (0.12, 0.24, 0.74),
+            (0.84, 0.56, 0.76),
+            (0.86, 0.16, 0.72),
+            (0.72, 0.12, 0.72),
+            (0.56, 0.12, 0.74),
+            (0.40, 0.14, 0.74),
+            (0.24, 0.14, 0.74),
+            (0.08, 0.44, 0.76),
+            (0.10, 0.80, 0.80),
+            (0.46, 0.66, 0.82),
+            (0.60, 0.50, 0.80),
+            (0.28, 0.38, 0.78)
         ]
 
-        // Timeline:
-        // 0.00 - 1.10s: Blemmi marches smoothly in from off-screen right (x = 1.06 -> 0.50)
-        // 1.10 - 1.65s: Blemmi smoothly crouches down into seated posture (1.12 -> 0.90)
-        // 1.65 - 3.65s: Seated Blemmi lights the centerpiece candle (golden orb floats from palm -> expands into candle!)
-        // 3.65 - 4.40s: Blemmi smoothly stands up & grows bigger (0.90 -> 1.16)!
-        // 4.40s+      : Standing Blemmi calmly conjures more floating palm-orb candles over & over!
-        let marchEnd = 1.10
-        let sitEnd = 1.65
-        let standStart = 3.65
-        let standEnd = 4.40
-
-        // Schedule candle launches: #0 launches at t=2.10 (while seated!), then every 1.9s from t=4.60 onward
-        var launchTimes: [Double] = [2.10]
-        for idx in 1..<candleSlots.count {
-            launchTimes.append(4.60 + Double(idx - 1) * 1.90)
-        }
-
-        // Determine if Blemmi is currently raising its palm to launch a candle orb
-        let activeLaunchIdx = launchTimes.firstIndex { t >= ($0 - 0.55) && t < ($0 + 0.35) }
-
-        // Render Blemmi according to its physical continuous state
-        let bSprite: CharacterID
-        let bX: Double
-        let bOffX: Double
-        let bOffY: Double
-        let bScale: Double
-        let bScaleX: Double
-        let bScaleY: Double
-        let bRot: Double
-        let bFlipped: Bool
-        var bCaption: String? = nil
-
-        if t < marchEnd {
-            let p = easeOutCubic(t / marchEnd)
-            let m = marchFrame(phase: t * 5.2, facingRight: false)
-            bSprite = m.sprite
-            bX = lerp(1.06, centerX, p)
-            bOffX = 0
-            bOffY = m.bobY
-            bScale = 1.10
-            bScaleX = m.scaleX
-            bScaleY = m.scaleY
-            bRot = m.leanDeg
-            bFlipped = m.flipped
-            bCaption = p > 0.4 ? "too bright." : nil
-        } else if t < sitEnd {
-            let p = easeInOutQuad((t - marchEnd) / (sitEnd - marchEnd))
-            bX = centerX
-            bOffX = 0
-            bOffY = lerp(0.0, 18.0, p)
-            bScale = lerp(1.10, 0.92, p)
-            bScaleX = lerp(1.0, 1.04, sin(p * .pi))
-            bScaleY = lerp(1.0, 0.93, sin(p * .pi))
-            bRot = 0
-            bFlipped = false
-            bSprite = p < 0.55 ? .blemmiBrace : .blemmiSeatedRest
-        } else if t < standStart {
-            // Seated & lighting the first candle from its palm!
-            bX = centerX
-            bOffX = 0
-            bOffY = 18.0
-            bScale = 0.92
-            bScaleX = 1.0
-            bScaleY = 1.0
-            bRot = 0
-            bFlipped = false
-            if let li = activeLaunchIdx {
-                let lt = t - (launchTimes[li] - 0.55)
-                bSprite = lt < 0.35 ? .blemmiConjure1 : .blemmiConjure2
-                bCaption = lt > 0.25 ? "light." : nil
-            } else {
-                bSprite = SeatedActivity.reading.sampleSprite(atTime: t - sitEnd)
-            }
-        } else if t < standEnd {
-            // Smoothly standing up and growing bigger after lighting the first candle!
-            let p = easeInOutQuad((t - standStart) / (standEnd - standStart))
-            bX = centerX
-            bOffX = 0
-            bOffY = lerp(18.0, 0.0, p)
-            bScale = lerp(0.92, 1.16, p)
-            bScaleX = lerp(1.05, 0.96, sin(p * .pi))
-            bScaleY = lerp(0.94, 1.06, sin(p * .pi))
-            bRot = 0
-            bFlipped = false
-            if p < 0.25 {
-                bSprite = .blemmiSeatedRest
-            } else if p < 0.72 {
-                bSprite = .blemmiBrace
-            } else {
-                bSprite = .blemmiTorch
-            }
-            bCaption = p > 0.5 ? "hup." : nil
-        } else {
-            // Standing tall in the dimmed candlelight, laconically conjuring more candles!
-            bX = centerX
-            bOffX = 0
-            bOffY = 0
-            bScale = 1.16
-            bScaleX = 1.0
-            bScaleY = 1.0
-            bRot = sin((t - standEnd) * 1.4) * 1.5
-            bFlipped = false
-            if let li = activeLaunchIdx {
-                let lt = t - (launchTimes[li] - 0.55)
-                bSprite = lt < 0.35 ? .blemmiTorch : .blemmiPointing
-                bCaption = (li % 3 == 0) ? "poof." : nil
-            } else {
-                bSprite = (Int((t - standEnd) * 0.5) % 2 == 0) ? .blemmiTorch : .blemmiWatching
-            }
-        }
-
-        // Exact raised palm offset where the candlelight orb originates
-        let palmOffX = (t < standStart) ? 46.0 : 48.0
-        let palmOffY = (t < standStart) ? -8.0 : -34.0
-
-        // Render all launched candlelight orbs & expanded flickering candles
         let candleSprites: [CharacterID] = [.candle1, .candle2, .candle3]
-        let floatDuration = 1.15
+        let cadence = 0.32       // Quick succession of flames!
+        let floatDuration = 0.78 // Smooth curved arc from corner Blemmi -> expands into flickering candle
+        let startX = cornerOriginX
+        let startY = cornerOriginY
+
+        var result: [StageActor] = []
         for idx in 0..<candleSlots.count {
-            let launchAt = launchTimes[idx]
-            guard t >= launchAt else { continue }
+            let launchAt = Double(idx) * cadence
+            guard t >= launchAt else { break }
+
             let slot = candleSlots[idx]
             let age = t - launchAt
             let flameIdx = Int(t * 4.5 + Double(idx) * 1.7) % candleSprites.count
 
             if age < floatDuration {
-                // Smooth curved float from Blemmi's raised palm -> expanding smoothly from glowing orb into full candle!
                 let rawP = age / floatDuration
-                let p = easeInOutQuad(rawP)
-                let curOffX = lerp(palmOffX, slot.dx, p)
-                let arcLift = sin(rawP * .pi) * 48.0
-                let curOffY = lerp(palmOffY, slot.dy, p) - arcLift
-                // First 55%: pure glowing golden candlelight orb; 55%..100%: smoothly expands into full candle!
-                let orbPhase = rawP < 0.55 ? 1.0 : max(0.0, 1.0 - (rawP - 0.55) / 0.45)
-                let curScale = lerp(0.24, slot.scale, easeOutCubic(rawP))
+                let p = easeOutCubic(rawP)
+                let curX = lerp(startX, slot.x, p)
+                let arcLift = sin(rawP * .pi) * 0.08
+                let curY = lerp(startY, slot.y, p) - arcLift
+                // First 50% of flight: pure glowing golden flame orb; 50%..100%: expands smoothly into full candle
+                let orbPhase = rawP < 0.50 ? 1.0 : max(0.0, 1.0 - (rawP - 0.50) / 0.50)
+                let curScale = lerp(0.22, slot.scale, easeOutCubic(rawP))
 
                 result.append(StageActor(
                     id: "candle-\(idx)",
                     sprite: candleSprites[flameIdx],
-                    x: centerX,
-                    y: centerY,
-                    offsetX: curOffX,
-                    offsetY: curOffY,
+                    x: curX,
+                    y: curY,
                     scale: curScale,
                     isFlipped: idx % 2 == 1,
-                    zIndex: 5.5,
+                    zIndex: 5.0 + Double(idx) * 0.01,
                     hasCandleGlow: true,
                     orbPhase: orbPhase,
-                    opacity: min(1.0, age / 0.15)
+                    opacity: min(1.0, age / 0.12)
                 ))
             } else {
                 // Settled flickering medieval beeswax candle
                 result.append(StageActor(
                     id: "candle-\(idx)",
                     sprite: candleSprites[flameIdx],
-                    x: centerX,
-                    y: centerY,
-                    offsetX: slot.dx,
-                    offsetY: slot.dy,
+                    x: slot.x,
+                    y: slot.y,
                     scale: slot.scale,
                     isFlipped: idx % 2 == 1,
-                    zIndex: slot.dy < 0 ? 1.5 : 4.5,
+                    zIndex: 1.5 + slot.y * 2.0,
                     hasCandleGlow: true,
                     orbPhase: 0.0,
                     opacity: 1.0
@@ -814,42 +720,18 @@ public struct EscalationEngine: Equatable, Sendable {
             }
         }
 
-        result.append(StageActor(
-            id: "candle-reader",
-            sprite: bSprite,
-            x: bX,
-            y: centerY,
-            offsetX: bOffX,
-            offsetY: bOffY,
-            scale: bScale,
-            scaleX: bScaleX,
-            scaleY: bScaleY,
-            rotationDegrees: bRot,
-            isFlipped: bFlipped,
-            caption: bCaption,
-            zIndex: 3.0
-        ))
-
         return result
     }
 
     /// Blocking Tactic 2 (Growing Stack):
-    /// Blemmis physically march in from left/right off-screen edges, perform a smooth crouch-launch jump
-    /// with squash-and-stretch, and keep stacking into bigger and bigger tight shoulder-to-shoulder shapes
-    /// (3-2-1 -> 5-4-3-2-1 -> 7-6-5-4-3 fortress wall = up to 28 Blemmis) until the screen is covered!
+    /// Blemmis bound cleanly in from left/right off-screen edges, crouch-launch with squash-and-stretch,
+    /// and keep stacking into bigger and bigger tight shoulder-to-shoulder shapes
+    /// (3-2-1 -> 5-4-3-2-1 -> 7-6-5-4-3 fortress wall = up to 28 Blemmis) until the screen is covered.
     private func buildGrowingStackActors(t: Double) -> [StageActor] {
-        struct StackSlot {
-            let id: String
-            let colUnits: Double // in multiples of pyramidColStepX
-            let row: Int         // 0 = bottom, 1..4 = stacked upward
-            let fromLeft: Bool
-            let z: Double
-        }
-
         // Progressive expansion order that never displaces already-placed Blemmis:
         // Wave 1 (6): 3-2-1 pyramid
         // Wave 2 (+9 = 15): expands to 5-4-3-2-1 pyramid
-        // Wave 3 (+13 = 28): widens to 7-6-5-4-3 screen-covering wall!
+        // Wave 3 (+13 = 28): widens to 7-6-5-4-3 screen-covering wall
         let orderedGrid: [(col: Double, row: Int)] = [
             // Wave 1: 3-2-1
             (-1.0, 0), (0.0, 0), (1.0, 0),
@@ -877,7 +759,7 @@ public struct EscalationEngine: Equatable, Sendable {
         let anchorY = 0.84
 
         var result: [StageActor] = []
-        let spawnCadence = 0.95
+        let spawnCadence = 0.90
 
         for (idx, item) in orderedGrid.enumerated() {
             let enterAt = Double(idx) * spawnCadence
@@ -888,10 +770,10 @@ public struct EscalationEngine: Equatable, Sendable {
             let targetOffX = item.col * colStep
             let targetOffY = -Double(item.row) * rowStep
 
-            // Phase 1: March in smoothly from off-screen edge to launch position
-            let marchDur = 0.95
-            // Phase 2: Crouch jump anticipation (only if jumping up a row or hopping into slot)
-            let crouchDur = 0.22
+            // Phase 1: Smooth bound-in hop from off-screen edge to launch position
+            let entryDur = 0.85
+            // Phase 2: Crouch jump anticipation
+            let crouchDur = 0.20
             // Phase 3: Smooth parabolic jump with stretch & apex
             let jumpDur = 0.62 + Double(item.row) * 0.08
             // Phase 4: Soft landing settle squash
@@ -911,21 +793,20 @@ public struct EscalationEngine: Equatable, Sendable {
             let flipped: Bool
             var caption: String? = nil
 
-            if localT < marchDur {
-                // Smooth marching entry from off-screen!
-                let p = easeOutCubic(localT / marchDur)
-                let m = marchFrame(phase: localT * 5.6 + Double(idx), facingRight: fromLeft)
+            if localT < entryDur {
+                let rawP = localT / entryDur
+                let p = easeOutCubic(rawP)
+                let h = hopInFrame(progress: rawP, facingRight: fromLeft)
                 actorX = lerp(startEdgeX, launchX, p)
                 actorOffX = lerp(0.0, launchOffX, p)
-                actorOffY = m.bobY
-                sprite = m.sprite
-                sX = m.scaleX
-                sY = m.scaleY
-                rot = m.leanDeg
-                flipped = m.flipped
-            } else if localT < marchDur + crouchDur {
-                // Deep smooth crouch anticipation before springing upward
-                let cp = easeInOutQuad((localT - marchDur) / crouchDur)
+                actorOffY = h.arcY
+                sprite = h.sprite
+                sX = h.scaleX
+                sY = h.scaleY
+                rot = h.tiltDeg
+                flipped = h.flipped
+            } else if localT < entryDur + crouchDur {
+                let cp = easeInOutQuad((localT - entryDur) / crouchDur)
                 actorX = launchX
                 actorOffX = launchOffX
                 actorOffY = lerp(0.0, 10.0, cp)
@@ -934,25 +815,22 @@ public struct EscalationEngine: Equatable, Sendable {
                 sY = lerp(1.0, 0.84, cp)
                 rot = 0
                 flipped = !fromLeft
-            } else if localT < marchDur + crouchDur + jumpDur {
-                // Smooth parabolic leap up onto shoulders below!
-                let rawP = (localT - marchDur - crouchDur) / jumpDur
+            } else if localT < entryDur + crouchDur + jumpDur {
+                let rawP = (localT - entryDur - crouchDur) / jumpDur
                 let p = easeInOutQuad(rawP)
                 actorX = launchX
                 actorOffX = lerp(launchOffX, targetOffX, p)
                 let peakExtra = 85.0 + Double(item.row) * 24.0
                 let arcLift = sin(rawP * .pi) * peakExtra
                 actorOffY = lerp(10.0, targetOffY, p) - arcLift
-                // Stretch at takeoff & landing, neat mid-air tuck at peak
                 let takeoffStretch = sin(min(1.0, rawP * 2.5) * .pi)
                 sX = lerp(1.0, 0.91, takeoffStretch)
                 sY = lerp(1.0, 1.10, takeoffStretch)
                 sprite = rawP < 0.7 ? .blemmiCharging : .blemmiBrace
                 rot = (fromLeft ? 1.0 : -1.0) * sin(rawP * .pi) * 11.0
                 flipped = !fromLeft
-            } else if localT < marchDur + crouchDur + jumpDur + settleDur {
-                // Soft shock-absorbing landing on shoulders
-                let sp = (localT - marchDur - crouchDur - jumpDur) / settleDur
+            } else if localT < entryDur + crouchDur + jumpDur + settleDur {
+                let sp = (localT - entryDur - crouchDur - jumpDur) / settleDur
                 let squash = sin(sp * .pi)
                 actorX = launchX
                 actorOffX = targetOffX
@@ -963,8 +841,7 @@ public struct EscalationEngine: Equatable, Sendable {
                 rot = 0
                 flipped = false
             } else {
-                // Settled tightly on shoulders! Top-most active Blemmi points/scolds, others brace!
-                let settledT = localT - (marchDur + crouchDur + jumpDur + settleDur)
+                let settledT = localT - (entryDur + crouchDur + jumpDur + settleDur)
                 let isCurrentPeak = (idx == 5 && t < 13.0) || (idx == 14)
                 actorX = anchorX
                 actorOffX = targetOffX
@@ -1004,122 +881,18 @@ public struct EscalationEngine: Equatable, Sendable {
         return result
     }
 
-    /// Blocking Tactic 3 (Angel March):
-    /// High Gothic Angels swoop smoothly down from off-screen top carrying Blemmis by the shoulders,
-    /// set them down at the bottom of the screen, and each delivered Blemmi marches smoothly back and forth!
-    private func buildAngelMarchActors(t: Double) -> [StageActor] {
-        let dropEntries: [(dropX: Double, patrolMin: Double, patrolMax: Double, speed: Double)] = [
-            (0.24, 0.10, 0.46, 0.11),
-            (0.68, 0.48, 0.86, 0.10),
-            (0.45, 0.16, 0.78, 0.12),
-            (0.32, 0.12, 0.64, 0.095),
-            (0.62, 0.34, 0.88, 0.115)
-        ]
-
-        let cycleDuration = 3.2
-        var result: [StageActor] = []
-
-        for (idx, entry) in dropEntries.enumerated() {
-            let startAt = Double(idx) * cycleDuration
-            guard t >= startAt else { break }
-            let localT = t - startAt
-            let dropY = 0.85
-            let flap: CharacterID = (Int(localT * 4.8) % 2 == 0) ? .angelCarry1 : .angelCarry2
-            let zBase = 2.0 + Double(idx) * 0.25
-
-            if localT < 1.45 {
-                // Smooth Angel descent gripping Blemmi by the shoulders
-                let p = easeOutCubic(localT / 1.45)
-                let blemmiY = lerp(-0.10, dropY, p)
-                let sway = sin(localT * 4.2) * 2.5 * (1.0 - p)
-                result.append(StageActor(
-                    id: "am-angel-\(idx)",
-                    sprite: flap,
-                    x: entry.dropX,
-                    y: blemmiY,
-                    offsetY: Self.angelGripOffsetY,
-                    scale: 1.12,
-                    caption: (p > 0.35 && p < 0.82 && idx == 0) ? "down yon." : nil,
-                    zIndex: zBase + 1.0
-                ))
-                result.append(StageActor(
-                    id: "am-blemmi-\(idx)",
-                    sprite: .blemmiWatching,
-                    x: entry.dropX,
-                    y: blemmiY,
-                    scale: 1.05,
-                    rotationDegrees: sway,
-                    caption: (p > 0.5 && idx == 0) ? "hup." : nil,
-                    zIndex: zBase
-                ))
-            } else {
-                // Delivered! Smoothly marches back and forth across the bottom of the screen!
-                let marchT = localT - 1.45
-                let span = max(0.05, entry.patrolMax - entry.patrolMin)
-                let halfPeriod = span / entry.speed
-                let fullPeriod = halfPeriod * 2.0
-                let initialOffset = (entry.dropX - entry.patrolMin) / entry.speed
-                let posInCycle = (marchT + initialOffset).truncatingRemainder(dividingBy: fullPeriod)
-                let goingRight = posInCycle < halfPeriod
-                let frac = goingRight ? (posInCycle / halfPeriod) : (1.0 - (posInCycle - halfPeriod) / halfPeriod)
-                let curX = entry.patrolMin + frac * span
-
-                let m = marchFrame(phase: marchT * 5.2 + Double(idx) * 1.9, facingRight: goingRight)
-                result.append(StageActor(
-                    id: "am-blemmi-\(idx)",
-                    sprite: m.sprite,
-                    x: curX,
-                    y: dropY,
-                    offsetY: m.bobY,
-                    scale: 1.05,
-                    scaleX: m.scaleX,
-                    scaleY: m.scaleY,
-                    rotationDegrees: m.leanDeg,
-                    isFlipped: m.flipped,
-                    caption: (marchT < 1.2 && idx == 0) ? "march." : nil,
-                    zIndex: zBase
-                ))
-
-                // Angel smoothly flies back up off the top edge
-                if localT < 2.95 {
-                    let upP = easeInQuad((localT - 1.45) / 1.50)
-                    let angelY = lerp(dropY, -0.18, upP)
-                    result.append(StageActor(
-                        id: "am-angel-\(idx)",
-                        sprite: flap,
-                        x: entry.dropX,
-                        y: angelY,
-                        offsetY: Self.angelGripOffsetY * (1.0 - upP),
-                        scale: 1.12,
-                        zIndex: zBase + 1.0
-                    ))
-                }
-            }
-        }
-        return result
-    }
-
-    /// Reusable smooth marching stride generator (rhythmic stride frames + step bob + squash/stretch + lean).
-    private func marchFrame(
-        phase: Double,
+    /// Clean two-bound hop arrival from off-screen edge (replaces clunky marching animation).
+    private func hopInFrame(
+        progress: Double,
         facingRight: Bool
-    ) -> (sprite: CharacterID, bobY: Double, scaleX: Double, scaleY: Double, leanDeg: Double, flipped: Bool) {
-        let stepCycle = phase.truncatingRemainder(dividingBy: 4.0)
-        let norm = stepCycle >= 0 ? stepCycle : stepCycle + 4.0
-        let sprite: CharacterID
-        switch Int(norm) {
-        case 0: sprite = .blemmiCharging  // Left-right stride
-        case 1: sprite = .blemmiWatching  // Upright passing stance
-        case 2: sprite = .blemmiPointing  // Opposite forward stride
-        default: sprite = .blemmiWatching // Upright passing stance
-        }
-        // Smooth sine step-bounce at twice stride frequency
-        let stepWave = abs(sin(norm * .pi * 0.5))
-        let bobY = -stepWave * 10.0
-        let scaleX = 1.0 + (1.0 - stepWave) * 0.03 - stepWave * 0.02
-        let scaleY = 1.0 - (1.0 - stepWave) * 0.03 + stepWave * 0.03
-        let leanDeg = (facingRight ? 3.5 : -3.5) + sin(norm * .pi) * 2.2
-        return (sprite, bobY, scaleX, scaleY, leanDeg, !facingRight)
+    ) -> (sprite: CharacterID, arcY: Double, scaleX: Double, scaleY: Double, tiltDeg: Double, flipped: Bool) {
+        let hopWave = abs(sin(progress * .pi * 2.0))
+        let arcY = -hopWave * 36.0
+        let scaleX = lerp(1.06, 0.94, hopWave)
+        let scaleY = lerp(0.92, 1.07, hopWave)
+        let sprite: CharacterID = hopWave > 0.25 ? .blemmiWatching : .blemmiBrace
+        let tiltDeg = (facingRight ? 6.0 : -6.0) * hopWave
+        return (sprite, arcY, scaleX, scaleY, tiltDeg, !facingRight)
     }
 
     // MARK: - Dismissal Exits (Smooth 30 Hz Cartwheel Preserving Proportion OR Smooth Angel Carry)
@@ -1133,12 +906,21 @@ public struct EscalationEngine: Equatable, Sendable {
             return
         }
 
+        let hasBlemmis = relevant.contains { $0.sprite.kind == .blemmye }
         let chosen: ExitChoreography
         if let preferredExit {
             chosen = preferredExit
+        } else if !enabledExits.isEmpty {
+            chosen = enabledExits[Int(Self.nextRandom(&rngState) % UInt64(enabledExits.count))]
+        } else if !hasBlemmis {
+            // Candles always snuff out softly even if Blemmi exits are disabled
+            chosen = .cartwheelOff
         } else {
-            let all = ExitChoreography.allCases
-            chosen = all[Int(Self.nextRandom(&rngState) % UInt64(all.count))]
+            // All exits disabled: clear stage actors immediately
+            stageActors.removeAll()
+            pokeWalkers.removeAll()
+            activeExit = nil
+            return
         }
 
         activeExit = chosen
@@ -1188,14 +970,13 @@ public struct EscalationEngine: Equatable, Sendable {
 
         switch exit {
         case .cartwheelOff:
-            // Smooth 30 Hz proportion-preserving continuous rolling cartwheel off nearest screen edge!
+            // Smooth 30 Hz proportion-preserving continuous rolling cartwheel off nearest screen edge
             let travelP = easeInOutQuad(p)
             for (idx, snap) in blemmiSnaps.enumerated() {
                 let targetX = snap.goRight ? 1.18 : -0.18
                 let x = lerp(snap.startX, targetX, travelP)
                 let offX = lerp(snap.startOffsetX, 0.0, travelP)
                 let y = lerp(snap.startY, min(0.86, max(0.60, snap.startY)), travelP)
-                // Smooth wheel-spoke bounce synced to continuous 720-degree roll
                 let dir = snap.goRight ? 1.0 : -1.0
                 let rollDegrees = dir * (travelP * 720.0 + Double(idx) * 35.0)
                 let bounceY = -abs(sin(travelP * .pi * 4.0)) * 18.0
@@ -1219,7 +1000,7 @@ public struct EscalationEngine: Equatable, Sendable {
             }
 
         case .angelCarryOff:
-            // Smooth 30 Hz High Gothic Angels swoop down to shoulder contact and carry Blemmis off the top!
+            // Smooth 30 Hz High Gothic Angels swoop down to shoulder contact and carry Blemmis off the top
             let flap: CharacterID = (Int(exitElapsed * 4.8) % 2 == 0) ? .angelCarry1 : .angelCarry2
             for (idx, snap) in blemmiSnaps.enumerated() {
                 if p < 0.36 {
@@ -1314,7 +1095,6 @@ public struct EscalationEngine: Equatable, Sendable {
         switch scenario {
         case .candlelight: return "dark now."
         case .pyramid: return "hup. stack."
-        case .angelDrop: return "march."
         }
     }
 

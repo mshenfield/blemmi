@@ -150,6 +150,46 @@ struct SessionSetupView: View {
                                 .foregroundStyle(.secondary)
                         }
                         .font(.system(size: 12))
+
+                        Divider()
+
+                        HStack(spacing: 12) {
+                            Text("Animations")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 68, alignment: .leading)
+                            ForEach(BlockingScenario.allCases) { scenario in
+                                Toggle(
+                                    scenario.label,
+                                    isOn: Binding(
+                                        get: { appState.isScenarioEnabled(scenario) },
+                                        set: { _ in appState.toggleScenario(scenario) }
+                                    )
+                                )
+                                .toggleStyle(.checkbox)
+                            }
+                            Spacer()
+                        }
+                        .font(.system(size: 11))
+
+                        HStack(spacing: 12) {
+                            Text("Exits")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 68, alignment: .leading)
+                            ForEach(ExitChoreography.allCases) { exit in
+                                Toggle(
+                                    exit.label,
+                                    isOn: Binding(
+                                        get: { appState.isExitEnabled(exit) },
+                                        set: { _ in appState.toggleExit(exit) }
+                                    )
+                                )
+                                .toggleStyle(.checkbox)
+                            }
+                            Spacer()
+                        }
+                        .font(.system(size: 11))
                     }
                     .padding(4)
                 }
@@ -339,8 +379,13 @@ struct SessionSetupView: View {
                     .tint(Color(red: 0.74, green: 0.20, blue: 0.14))
                     .keyboardShortcut(.return, modifiers: .command)
 
-                    Button(appState.isPreviewRunning ? "Stop preview" : "Preview") {
+                    Button {
                         appState.togglePreview()
+                    } label: {
+                        Text(appState.isPreviewRunning ? "Stop preview" : "Preview")
+                            .font(.system(size: 14, weight: .medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
                     }
                     .buttonStyle(.bordered)
                     .help("Preview a Blemmi scenario and exit animation on your desktop.")

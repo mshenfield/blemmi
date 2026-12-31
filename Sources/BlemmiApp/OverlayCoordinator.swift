@@ -50,12 +50,29 @@ final class OverlayCoordinator {
         let dimOpacity = dimEnabled ? state.escalation.effectiveDimOpacity : 0.0
         updateDimmers(opacity: dimOpacity)
 
-        // 3. Full-screen transparent choreography stage (click-through so Mac stays usable)
+        // 3. Keep stage engine synced with the corner Blemmi's actual position (even if dragged)
+        syncCornerOrigin(into: state)
+
+        // 4. Full-screen transparent choreography stage (click-through so Mac stays usable)
         let hasStageActors = !state.escalation.stageActors.isEmpty
         updateStage(visible: hasStageActors, state: state)
 
         // Keep corner companion above dimmer and stage
         companionPanel?.orderFrontRegardless()
+    }
+
+    private func syncCornerOrigin(into state: AppState) {
+        guard let compFrame = companionPanel?.frame else { return }
+        let targetScreen = NSScreen.main ?? NSScreen.screens.first
+        let stageFrame = stagePanel?.frame ?? targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        guard stageFrame.width > 1, stageFrame.height > 1 else { return }
+
+        let spriteCenterX = compFrame.origin.x + compFrame.size.width * 0.5
+        let spriteCenterY = compFrame.origin.y + 105.0
+        let normX = max(0.05, min(0.95, Double((spriteCenterX - stageFrame.origin.x) / stageFrame.width)))
+        let normY = max(0.05, min(0.95, 1.0 - Double((spriteCenterY - stageFrame.origin.y) / stageFrame.height)))
+        state.escalation.cornerOriginX = normX
+        state.escalation.cornerOriginY = normY
     }
 
     func hideAll() {

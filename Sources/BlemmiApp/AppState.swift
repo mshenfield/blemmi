@@ -20,6 +20,8 @@ final class AppState {
     var dimScreenOnDistraction: Bool = true
     var saveSessionHistory: Bool = true
     var appSortOrder: AppSortOrder = .recentlyUsed
+    var enabledScenarios: [BlockingScenario] = BlockingScenario.allCases
+    var enabledExits: [ExitChoreography] = ExitChoreography.allCases
 
     // MARK: - Discovered System Apps
     var discoveredApps: [DiscoveredApp] = []
@@ -206,6 +208,48 @@ final class AppState {
         saveDraftPreferences()
     }
 
+    func isScenarioEnabled(_ scenario: BlockingScenario) -> Bool {
+        enabledScenarios.contains(scenario)
+    }
+
+    func toggleScenario(_ scenario: BlockingScenario) {
+        if let idx = enabledScenarios.firstIndex(of: scenario) {
+            enabledScenarios.remove(at: idx)
+        } else {
+            enabledScenarios.append(scenario)
+            enabledScenarios.sort {
+                (BlockingScenario.allCases.firstIndex(of: $0) ?? 0) < (BlockingScenario.allCases.firstIndex(of: $1) ?? 0)
+            }
+        }
+        escalation.enabledScenarios = enabledScenarios
+        if var config = activeConfig {
+            config.enabledScenarios = enabledScenarios
+            activeConfig = config
+        }
+        saveDraftPreferences()
+    }
+
+    func isExitEnabled(_ exit: ExitChoreography) -> Bool {
+        enabledExits.contains(exit)
+    }
+
+    func toggleExit(_ exit: ExitChoreography) {
+        if let idx = enabledExits.firstIndex(of: exit) {
+            enabledExits.remove(at: idx)
+        } else {
+            enabledExits.append(exit)
+            enabledExits.sort {
+                (ExitChoreography.allCases.firstIndex(of: $0) ?? 0) < (ExitChoreography.allCases.firstIndex(of: $1) ?? 0)
+            }
+        }
+        escalation.enabledExits = enabledExits
+        if var config = activeConfig {
+            config.enabledExits = enabledExits
+            activeConfig = config
+        }
+        saveDraftPreferences()
+    }
+
     // MARK: - Session Lifecycle
 
     func startSession() {
@@ -233,7 +277,9 @@ final class AppState {
             allowAllSitesInAllowedBrowsers: allowAllSitesInAllowedBrowsers,
             strictness: strictness,
             playSounds: playSounds,
-            dimScreenOnDistraction: dimScreenOnDistraction
+            dimScreenOnDistraction: dimScreenOnDistraction,
+            enabledScenarios: enabledScenarios,
+            enabledExits: enabledExits
         )
 
         saveDraftPreferences()
@@ -244,6 +290,8 @@ final class AppState {
         distractedSeconds = 0
         lastEvaluation = .allowed
         escalation = EscalationEngine()
+        escalation.enabledScenarios = enabledScenarios
+        escalation.enabledExits = enabledExits
         isSessionActive = true
         vowNotice = nil
 
@@ -341,14 +389,14 @@ final class AppState {
         }
     }
 
-    /// Toggles a desktop choreography preview (rotates scenarios & exits if none specified).
+    /// Toggles a desktop choreography preview (rotates configured scenarios & exits if none specified).
     func togglePreview() {
         if isPreviewRunning {
             stopPreview()
             return
         }
-        let scenarios = BlockingScenario.allCases
-        let exits = ExitChoreography.allCases
+        let scenarios = enabledScenarios.isEmpty ? BlockingScenario.allCases : enabledScenarios
+        let exits = enabledExits.isEmpty ? ExitChoreography.allCases : enabledExits
         let scenario = scenarios[previewCycleIndex % scenarios.count]
         let exit = exits[previewCycleIndex % exits.count]
         previewCycleIndex += 1
@@ -360,11 +408,14 @@ final class AppState {
         guard !isSessionActive else { return }
         stopPreview()
 
-        let chosenExit = exit ?? ExitChoreography.allCases[previewCycleIndex % ExitChoreography.allCases.count]
+        let exitPool = enabledExits.isEmpty ? ExitChoreography.allCases : enabledExits
+        let chosenExit = exit ?? exitPool[previewCycleIndex % exitPool.count]
         isPreviewRunning = true
         previewLabel = "\(scenario.label) → \(chosenExit.label)"
 
         escalation = EscalationEngine()
+        escalation.enabledScenarios = enabledScenarios
+        escalation.enabledExits = enabledExits
         escalation.preferredScenario = scenario
         escalation.preferredExit = chosenExit
 
@@ -535,6 +586,8 @@ final class AppState {
         ud.set(blockedDomains, forKey: "blemmi.blockedDomains")
         ud.set(restrictToAllowedApps, forKey: "blemmi.restrictToAllowedApps")
         ud.set(appSortOrder.rawValue, forKey: "blemmi.appSortOrder")
+        ud.set(enabledScenarios.map(\.rawValue), forKey: "blemmi.enabledScenarios")
+        ud.set(enabledExits.map(\.rawValue), forKey: "blemmi.enabledExits")
         ud.set(allowedDomains, forKey: "blemmi.allowedDomains")
         ud.set(allowAllSitesInAllowedBrowsers, forKey: "blemmi.allowAllSites")
         ud.set(strictness.rawValue, forKey: "blemmi.strictness")
@@ -559,6 +612,14 @@ final class AppState {
         if let rawSort = ud.string(forKey: "blemmi.appSortOrder"),
            let order = AppSortOrder(rawValue: rawSort) {
             appSortOrder = order
+        }
+        if let rawScenarios = ud.stringArray(forKey: "blemmi.enabledScenarios") {
+            enabledScenarios = rawScenarios.compactMap { BlockingScenario(rawValue: $0) }
+            escalation.enabledScenarios = enabledScenarios
+        }
+        if let rawExits = ud.stringArray(forKey: "blemmi.enabledExits") {
+            enabledExits = rawExits.compactMap { ExitChoreography(rawValue: $0) }
+            escalation.enabledExits = enabledExits
         }
         if let domains = ud.stringArray(forKey: "blemmi.allowedDomains") {
             allowedDomains = domains
