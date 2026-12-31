@@ -2,15 +2,15 @@ import Foundation
 
 /// Escalation tiers when the user lingers on a distracting app or website.
 public enum EscalationTier: Int, Codable, Comparable, Sendable {
-    /// On-task. Calm seated Blemmi hangs out in the corner doing slow, laconic 12-16 fps activities.
+    /// On-task. Calm seated Blemmi hangs out in the corner doing slow, laconic hand-drawn cel activities.
     case calm = 0
-    /// 1-3s off-task. Blemmi smoothly uncrouches via the Hub-Pose Graph and stands taller to warn you.
+    /// 1-3s off-task. Blemmi stands up frame-by-frame through the 8-cel stand-up sequence.
     case warning = 1
     /// 4-10s off-task. Screen dims gently and the active blocking tactic begins smoothly.
     case admonition = 2
-    /// 11-20s off-task. Blocking tactic expands (more candles, deeper vines, flanking creepers, larger stacks).
+    /// 11-20s off-task. Blocking tactic expands (more candles or larger screen-covering stacks).
     case multiplying = 3
-    /// 21s+ off-task. Full cozy twilight / screen-covering vines, candles, creepers, or stack.
+    /// 21s+ off-task. Full cozy twilight / screen-covering candles or stack.
     case siege = 4
 
     public static func < (lhs: EscalationTier, rhs: EscalationTier) -> Bool {
@@ -32,8 +32,6 @@ public enum EscalationTier: Int, Codable, Comparable, Sendable {
 /// Choreographed blocking tactics played over the distracting window.
 public enum BlockingScenario: String, Codable, CaseIterable, Identifiable, Sendable {
     case candlelight
-    case borderCreep
-    case cursorCreep
     case pyramid
 
     public var id: String { rawValue }
@@ -41,8 +39,6 @@ public enum BlockingScenario: String, Codable, CaseIterable, Identifiable, Senda
     public var label: String {
         switch self {
         case .candlelight: return "Candlelight"
-        case .borderCreep: return "Border Creep"
-        case .cursorCreep: return "Cursor Creep"
         case .pyramid: return "Growing Stack"
         }
     }
@@ -51,10 +47,6 @@ public enum BlockingScenario: String, Codable, CaseIterable, Identifiable, Senda
         switch self {
         case .candlelight:
             return "Dims screen while corner Blemmi stays sitting & reading, sending out candle flames in quick succession."
-        case .borderCreep:
-            return "Illuminated gold-leaf acanthus vines creep inward from all four edges, scaling smoothly to the window."
-        case .cursorCreep:
-            return "Sneaky shield-peeking Blemmis slide in from the edges and stalk your mouse cursor."
         case .pyramid:
             return "Blemmis bound in from the edges, jump smoothly, and stack into bigger shapes until the screen is covered."
         }
@@ -97,7 +89,7 @@ public struct StageActor: Identifiable, Equatable, Sendable {
     /// `0.0` = solid sprite; `1.0` = pure glowing golden candle flame floating out from corner Blemmi,
     /// smoothly decreasing `1.0 -> 0.0` as the flame expands into a full flickering beeswax candle.
     public var orbPhase: Double
-    /// Opacity for gentle fade-in / candle snuff-out.
+    /// Opacity for gentle fade-in / candle fade-out on exit.
     public var opacity: Double
 
     public init(
@@ -143,16 +135,7 @@ private struct PokeWalker: Equatable, Sendable {
     let targetX: Double
     let targetY: Double
     var elapsed: Double
-    let caption: String
-}
-
-private struct CursorCreeper: Equatable, Sendable {
-    let id: String
-    let slotIndex: Int
-    var x: Double
-    var y: Double
-    var speedNorm: Double
-    var age: Double
+    let caption: String?
 }
 
 private struct ExitSnapshotActor: Equatable, Sendable {
@@ -166,14 +149,15 @@ private struct ExitSnapshotActor: Equatable, Sendable {
     let goRight: Bool
 }
 
-/// Deterministic, 30 Hz physics + 12-16 fps Hub-Pose Transition Graph state machine:
-/// - Seamless 12-16 fps optical-flow loops & bridges through canonical `.seatedRest` / `.standingIdle` hub poses
-/// - Interactive click reactions (`lookUpConcerned`, `shakeClub`, `snuffCandle`) woven directly into the Pose Graph
-/// - 4 configurable blocking tactics: Candlelight, Border Creep (scales to window), Cursor Creep, Growing Stack
+/// Deterministic 30 Hz physics + crisp zero-fade cel Hub-Pose Transition Graph state machine:
+/// - Drawn cel loops & masked-prop strips through canonical `.seatedRest` / `.standingIdle` hub poses
+/// - Drawn 8-cel stand-up / sit-down sequence with zero size pop and zero crossfades
+/// - Silent interactive click reactions (`lookUpConcerned`, `shakeClub`) with no speech bubble on click
+/// - 2 configurable blocking tactics: Candlelight and Growing Stack
 /// - 2 configurable smooth 30 Hz exits: Cartwheel off and Angel carry
 public struct EscalationEngine: Equatable, Sendable {
     public static let maxPokeActors = 8
-    /// Smooth 30 Hz simulation step (33.3ms) for buttery motion across all animations.
+    /// Smooth 30 Hz simulation step (33.3ms) for buttery stage motion.
     public static let smoothStepSeconds = 1.0 / 30.0
     /// Duration of each exit choreography before actors finish clearing.
     public static let exitDurationSeconds = 2.6
@@ -196,7 +180,7 @@ public struct EscalationEngine: Equatable, Sendable {
     public private(set) var activeReason: DistractionReason? = nil
     public private(set) var totalDistractionEpisodes: Int = 0
 
-    /// Hub-Pose Transition Graph driving 12-16 fps corner loops, transitions, and click reactions.
+    /// Hub-Pose Transition Graph driving crisp cel corner loops, bridges, and silent click reactions.
     public private(set) var poseGraph = PoseGraphPlayer(initialNode: .reading)
 
     /// Corner Blemmi stand-up state (`0.0` = compact seated, `1.0` = uncrouched standing taller/bigger).
@@ -208,17 +192,6 @@ public struct EscalationEngine: Equatable, Sendable {
     /// Live normalized screen coordinates of the corner Blemmi (updated by OverlayCoordinator, defaults bottom-right).
     public var cornerOriginX: Double = 0.90
     public var cornerOriginY: Double = 0.84
-
-    /// Live normalized screen coordinates of the mouse cursor (updated by OverlayCoordinator).
-    public var cursorX: Double = 0.50
-    public var cursorY: Double = 0.45
-
-    /// Illuminated Border Creep state (`0.0` = retracted off-edge, `1.0` = fully creeping inward to cover window).
-    public private(set) var borderCreepProgress: Double = 0.0
-    public private(set) var borderCreepTime: Double = 0.0
-
-    /// Number of candles temporarily snuffed by click reactions during the current Candlelight episode.
-    public private(set) var snuffedCandleCount: Int = 0
 
     public private(set) var currentSeatedActivity: SeatedActivity = .reading
     public private(set) var nextSeatedActivity: SeatedActivity? = nil
@@ -235,7 +208,7 @@ public struct EscalationEngine: Equatable, Sendable {
     public var preferredExit: ExitChoreography? = nil
 
     private var stepSeed: Int = 0
-    private var rngState: UInt64 = 0x5EED_B1E3_2000
+    private var rngState: UInt64 = 0x5EED_B1E3_2100
     private var activityElapsed: Double = 0.0
     private var currentActivityLimitSeconds: Double = 420.0
     private var warningAnimElapsed: Double = 0.0
@@ -243,9 +216,6 @@ public struct EscalationEngine: Equatable, Sendable {
     private var exitElapsed: Double = 0.0
     private var exitSnapshots: [ExitSnapshotActor] = []
     private var pokeWalkers: [PokeWalker] = []
-    private var cursorCreepers: [CursorCreeper] = []
-    private var cursorBonkTimer: Double = 0.0
-    private var reactionMessageTimer: Double = 0.0
     private var recoveryMessageSecondsRemaining: Int = 0
 
     public init(seed: UInt64? = nil) {
@@ -257,38 +227,32 @@ public struct EscalationEngine: Equatable, Sendable {
         self.currentActivityLimitSeconds = Self.nextSwitchInterval(state: &self.rngState)
     }
 
-    /// Current 12-16 fps clip frame for the corner companion (or `nil` during alert standing poses).
+    /// Current crisp cel clip frame for the corner companion (or `nil` during alert standing poses).
     public var cornerClipFrame: AnimationFrame? {
         poseGraph.currentFrame
     }
 
-    /// True while an exit choreography (smooth cartwheel, angel carry, or retracting border vines) is playing out.
+    /// True while an exit choreography (smooth cartwheel or angel carry) is playing out.
     public var isExiting: Bool {
-        activeExit != nil || (tier == .calm && borderCreepProgress > 0.005)
+        activeExit != nil
     }
 
-    /// True whenever the full-screen stage overlay has actors or illuminated border vines to display.
+    /// True whenever the full-screen stage overlay has actors to display.
     public var hasStageVisuals: Bool {
-        !stageActors.isEmpty || borderCreepProgress > 0.005
+        !stageActors.isEmpty
     }
 
-    /// Effective screen dimming opacity (Candlelight dims deeper smoothly; Border Creep adds subtle manuscript twilight).
+    /// Effective screen dimming opacity (Candlelight dims deeper smoothly).
     public var effectiveDimOpacity: Double {
         if activeExit != nil {
             let fade = max(0.0, 1.0 - (exitElapsed / Self.exitDurationSeconds))
             let base = activeScenario == .candlelight ? 0.64 : tier.dimOpacity
             return base * fade
         }
-        if tier == .calm && borderCreepProgress > 0.005 {
-            return borderCreepProgress * 0.24
-        }
         guard tier >= .admonition else { return tier.dimOpacity }
         if activeScenario == .candlelight {
             let ramp = easeInOutQuad(min(1.0, scenarioElapsed / 2.2))
             return lerp(0.18, 0.64, ramp)
-        }
-        if activeScenario == .borderCreep {
-            return lerp(0.10, 0.34, borderCreepProgress)
         }
         return tier.dimOpacity
     }
@@ -317,11 +281,10 @@ public struct EscalationEngine: Equatable, Sendable {
                 } else {
                     stageActors.removeAll()
                     pokeWalkers.removeAll()
-                    cursorCreepers.removeAll()
                 }
             } else if recoveryMessageSecondsRemaining > 0 {
                 recoveryMessageSecondsRemaining -= 1
-                if recoveryMessageSecondsRemaining == 0 && reactionMessageTimer <= 0 {
+                if recoveryMessageSecondsRemaining == 0 {
                     cornerMessage = nil
                 }
             } else {
@@ -345,9 +308,7 @@ public struct EscalationEngine: Equatable, Sendable {
                 totalDistractionEpisodes += 1
                 scenarioElapsed = 0.0
                 warningAnimElapsed = 0.0
-                snuffedCandleCount = 0
                 pokeWalkers.removeAll()
-                cursorCreepers.removeAll()
                 if let preferredScenario {
                     activeScenario = preferredScenario
                 } else if !enabledScenarios.isEmpty {
@@ -383,10 +344,6 @@ public struct EscalationEngine: Equatable, Sendable {
                 if previousTier < .multiplying {
                     if activeScenario == .candlelight {
                         cornerMessage = "more light."
-                    } else if activeScenario == .borderCreep {
-                        cornerMessage = "more gold leaf."
-                    } else if activeScenario == .cursorCreep {
-                        cornerMessage = "whatcha clickin?"
                     } else {
                         cornerMessage = AdmonitionLines.pick(from: CharacterID.blemmiCharging.quips, seed: stepSeed)
                     }
@@ -395,8 +352,6 @@ public struct EscalationEngine: Equatable, Sendable {
                 if previousTier < .siege || distractedStreakSeconds % 7 == 0 {
                     if activeScenario == .candlelight {
                         cornerMessage = "cozy."
-                    } else if activeScenario == .borderCreep {
-                        cornerMessage = "illuminated."
                     } else {
                         cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.siegeLines, seed: stepSeed)
                     }
@@ -405,34 +360,14 @@ public struct EscalationEngine: Equatable, Sendable {
 
             syncPoseGraphTarget()
             updateCornerPosture()
-            rebuildStageActors(dt: 0.0)
+            rebuildStageActors()
             return newTier > previousTier
         }
     }
 
-    /// Advances smooth 30 Hz physics, 12-16 fps Hub-Pose Graph, border vines, cursor creepers, and exits.
+    /// Advances smooth 30 Hz stage physics, Hub-Pose cel graph, and dismissal exits.
     public mutating func stepAnimation(dt: Double = EscalationEngine.smoothStepSeconds) {
-        if reactionMessageTimer > 0 {
-            reactionMessageTimer = max(0.0, reactionMessageTimer - dt)
-            if reactionMessageTimer == 0 && tier == .calm && recoveryMessageSecondsRemaining == 0 {
-                cornerMessage = nil
-            }
-        }
-        if cursorBonkTimer > 0 {
-            cursorBonkTimer = max(0.0, cursorBonkTimer - dt)
-        }
-
-        // Advance illuminated border creep smoothly (grows inward during .borderCreep, retracts when calm)
-        let shouldGrowBorder = (tier >= .admonition && activeScenario == .borderCreep && activeExit == nil)
-        if shouldGrowBorder {
-            borderCreepTime += dt
-            borderCreepProgress = min(1.0, borderCreepProgress + dt / 12.5)
-        } else if borderCreepProgress > 0 {
-            borderCreepTime += dt
-            borderCreepProgress = max(0.0, borderCreepProgress - dt / 1.5)
-        }
-
-        // Sync target pose node and step 12-16 fps Hub-Pose Graph
+        // Sync target pose node and step cel Hub-Pose Graph
         syncPoseGraphTarget()
         poseGraph.step(dt: dt)
 
@@ -449,7 +384,6 @@ public struct EscalationEngine: Equatable, Sendable {
                 exitSnapshots.removeAll()
                 stageActors.removeAll()
                 pokeWalkers.removeAll()
-                cursorCreepers.removeAll()
             } else {
                 rebuildExitActors()
             }
@@ -471,31 +405,26 @@ public struct EscalationEngine: Equatable, Sendable {
         warningAnimElapsed += dt
         if tier >= .admonition {
             scenarioElapsed += dt
-            rebuildStageActors(dt: dt)
+            rebuildStageActors()
         } else if !pokeWalkers.isEmpty {
-            rebuildStageActors(dt: dt)
+            rebuildStageActors()
         }
         updateCornerPosture()
     }
 
-    /// Context-aware click handler for clicking corner Blemmi in ANY state (calm or distracted).
-    /// Seamlessly queues the appropriate 16 fps reaction clip through the Hub-Pose Graph.
+    /// Silent, context-aware click handler for clicking corner Blemmi.
+    /// Never shows a speech bubble on click, and never snuffs candles during Candlelight.
     @discardableResult
     public mutating func handleCornerClick() -> ClickReactionKind {
         stepSeed += 5
 
         let chosen: ClickReactionKind
         if tier >= .admonition && activeScenario == .candlelight {
-            chosen = .snuffCandle
-            snuffedCandleCount += 1
-        } else if tier >= .admonition && activeScenario == .cursorCreep {
-            chosen = .shakeClub
-            cursorBonkTimer = 0.72
-        } else if tier >= .admonition && activeScenario == .borderCreep {
+            // Do NOT snuff candles when sending out flames; simply glance up silently
             chosen = .lookUpConcerned
         } else if tier >= .warning {
             chosen = .shakeClub
-            _ = pokeFigure()
+            _ = pokeFigure(silent: true)
         } else if currentSeatedActivity == .clubSwing {
             chosen = .shakeClub
         } else {
@@ -506,34 +435,21 @@ public struct EscalationEngine: Equatable, Sendable {
         return chosen
     }
 
-    /// Triggers a specific click reaction directly in the Hub-Pose Transition Graph.
+    /// Triggers a specific silent click reaction directly in the Hub-Pose Transition Graph (zero speech text).
     public mutating func triggerClickReaction(_ reaction: ClickReactionKind) {
         stepSeed += 3
         poseGraph.triggerReaction(reaction)
-        cornerMessage = AdmonitionLines.pick(from: reaction.quips, seed: stepSeed)
-        reactionMessageTimer = reaction.clip.duration + 0.8
-        if reaction == .snuffCandle && tier >= .admonition && activeScenario == .candlelight {
-            rebuildStageActors(dt: 0.0)
-        }
         updateCornerPosture()
-    }
-
-    /// Triggers a subtle jolt/bonk reaction when the user clicks while Cursor Creep is active.
-    public mutating func notifyCursorClick() {
-        guard tier >= .admonition, activeScenario == .cursorCreep else { return }
-        cursorBonkTimer = 0.65
-        if poseGraph.activeReaction == nil {
-            triggerClickReaction(.shakeClub)
-        }
-        rebuildStageActors(dt: 0.0)
     }
 
     /// Clicking/poking corner Blemmi during stacks dispatches a real Blemmi that bounds in from a screen edge.
     @discardableResult
-    public mutating func pokeFigure() -> StageActor? {
+    public mutating func pokeFigure(silent: Bool = false) -> StageActor? {
         guard tier >= .warning else { return nil }
         guard pokeWalkers.count < Self.maxPokeActors else {
-            cornerMessage = "full."
+            if !silent {
+                cornerMessage = "full."
+            }
             return nil
         }
         stepSeed += 7
@@ -547,12 +463,14 @@ public struct EscalationEngine: Equatable, Sendable {
             targetX: targetX,
             targetY: targetY,
             elapsed: 0.0,
-            caption: AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed)
+            caption: silent ? nil : AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed)
         )
         pokeWalkers.append(walker)
-        cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed + 1)
+        if !silent {
+            cornerMessage = AdmonitionLines.pick(from: AdmonitionLines.pokeMultiply, seed: stepSeed + 1)
+        }
         updateCornerPosture()
-        rebuildStageActors(dt: 0.0)
+        rebuildStageActors()
         return stageActors.last
     }
 
@@ -578,9 +496,6 @@ public struct EscalationEngine: Equatable, Sendable {
         cornerScale = 0.88
         cornerScaleX = 1.0
         cornerScaleY = 1.0
-        borderCreepProgress = 0.0
-        borderCreepTime = 0.0
-        snuffedCandleCount = 0
         activityElapsed = 0
         nextSeatedActivity = nil
         warningAnimElapsed = 0
@@ -590,12 +505,9 @@ public struct EscalationEngine: Equatable, Sendable {
         activeExit = nil
         scenarioElapsed = 0
         exitElapsed = 0
-        cursorBonkTimer = 0.0
-        reactionMessageTimer = 0.0
         exitSnapshots.removeAll()
         stageActors.removeAll()
         pokeWalkers.removeAll()
-        cursorCreepers.removeAll()
         recoveryMessageSecondsRemaining = 0
     }
 
@@ -617,14 +529,14 @@ public struct EscalationEngine: Equatable, Sendable {
     // MARK: - Hub-Pose Graph Synchronization & ~7-Min Core Activity Scheduler
 
     private var staysSeatedForActiveTactic: Bool {
-        tier >= .admonition && (activeScenario == .candlelight || activeScenario == .borderCreep)
+        tier >= .admonition && activeScenario == .candlelight
     }
 
     private mutating func syncPoseGraphTarget() {
         if tier >= .warning && !staysSeatedForActiveTactic {
             poseGraph.setDesiredNode(.standingIdle)
         } else if staysSeatedForActiveTactic {
-            // Stays calmly sitting & reading while candles or vines cover the screen
+            // Stays calmly sitting & reading while candle flames cover the screen
             poseGraph.setDesiredNode(.reading)
         } else {
             poseGraph.setDesiredNode(PoseNode(activity: currentSeatedActivity))
@@ -649,8 +561,12 @@ public struct EscalationEngine: Equatable, Sendable {
 
     private mutating func updateCornerPosture() {
         cornerStandProgress = poseGraph.standProgress
-        let p = easeInOutQuad(cornerStandProgress)
-        cornerScale = lerp(0.88, 1.16, p)
+        // Because `clip_bridge_rest_stand` bakes the exact physical height growth from seated (336/512)
+        // to full standing (468/512) directly into its 8 footline-locked cels, displaying the stand-up
+        // bridge at standing scale `1.16` matches seated scale `0.88` at frame 0 (within 0.7pt) and
+        // full standing `1.16` at frame 7 with zero double-scaling or pop.
+        let isStandBridge = (poseGraph.activeSegment?.clip == .bridgeRestToStand)
+        cornerScale = (isStandBridge || poseGraph.currentNode == .standingIdle) ? 1.16 : 0.88
         cornerScaleX = 1.0
         cornerScaleY = 1.0
 
@@ -661,10 +577,13 @@ public struct EscalationEngine: Equatable, Sendable {
                 cornerCharacter = .blemmiConcernedUp
             case .reactShakeClub:
                 cornerCharacter = (Int(poseGraph.segmentElapsed * 10.0) % 2 == 0) ? .blemmiShakeClub1 : .blemmiShakeClub2
-            case .reactSnuffCandle:
-                cornerCharacter = poseGraph.segmentElapsed < 0.55 ? .blemmiSnuffCandle1 : .blemmiSnuffCandle2
             case .bridgeRestToStand:
-                cornerCharacter = .blemmiBrace
+                let standSprites: [CharacterID] = [
+                    .blemmiSeatedRest, .blemmiStand1, .blemmiStand2, .blemmiStand3,
+                    .blemmiStand3b, .blemmiStand4, .blemmiStand5, .blemmiWatching
+                ]
+                let idx = poseGraph.currentFrame?.frameIndex ?? 0
+                cornerCharacter = standSprites[max(0, min(standSprites.count - 1, idx))]
             case .bridgeRestToRead:
                 cornerCharacter = .blemmiReachScroll
             case .bridgeRestToClub:
@@ -704,18 +623,13 @@ public struct EscalationEngine: Equatable, Sendable {
 
     // MARK: - Blocking Tactics (Zero Pop-Ins, Smooth 30 Hz Motion)
 
-    private mutating func rebuildStageActors(dt: Double) {
+    private mutating func rebuildStageActors() {
         var actors: [StageActor] = []
 
         if tier >= .admonition, let activeScenario {
             switch activeScenario {
             case .candlelight:
                 actors = buildCandlelightActors(t: scenarioElapsed)
-            case .borderCreep:
-                // Border Creep renders scalable illuminated vines directly via BorderCreepOverlayView
-                actors = []
-            case .cursorCreep:
-                actors = buildCursorCreepActors(t: scenarioElapsed, dt: dt)
             case .pyramid:
                 actors = buildGrowingStackActors(t: scenarioElapsed)
             }
@@ -764,7 +678,7 @@ public struct EscalationEngine: Equatable, Sendable {
 
     /// Blocking Tactic 1 (Candlelight):
     /// Corner Blemmi stays sitting & reading while launching glowing golden candle flames in quick succession
-    /// across the dimmed screen. Clicking corner Blemmi triggers the candle-snuff reaction and snuffs lit candles.
+    /// across the dimmed screen.
     private func buildCandlelightActors(t: Double) -> [StageActor] {
         let candleSlots: [(x: Double, y: Double, scale: Double)] = [
             (0.74, 0.72, 0.80), (0.62, 0.64, 0.78), (0.50, 0.54, 0.84),
@@ -786,10 +700,9 @@ public struct EscalationEngine: Equatable, Sendable {
         let startY = cornerOriginY
 
         let launchedTotal = min(candleSlots.count, Int(t / cadence) + 1)
-        let activeVisibleCount = max(0, launchedTotal - snuffedCandleCount)
 
         var result: [StageActor] = []
-        for idx in 0..<activeVisibleCount {
+        for idx in 0..<launchedTotal {
             let launchAt = Double(idx) * cadence
             guard t >= launchAt else { break }
 
@@ -837,121 +750,7 @@ public struct EscalationEngine: Equatable, Sendable {
         return result
     }
 
-    /// Blocking Tactic 3 (Cursor Creep):
-    /// Sneaky shield-peeking Blemmis slide smoothly in from screen edges (zero pop-in) and stealthily stalk
-    /// your live mouse cursor from the side, flipping automatically to peer right at whatever you point at.
-    private mutating func buildCursorCreepActors(t: Double, dt: Double) -> [StageActor] {
-        // Spawn up to 3 flanking creepers as distraction deepens
-        let desiredCount: Int
-        if t >= 10.5 {
-            desiredCount = 3
-        } else if t >= 5.0 {
-            desiredCount = 2
-        } else {
-            desiredCount = 1
-        }
-
-        while cursorCreepers.count < desiredCount {
-            let slot = cursorCreepers.count
-            let startX: Double
-            let startY: Double
-            switch slot {
-            case 0:
-                startX = cursorX >= 0.5 ? 1.08 : -0.08
-                startY = max(0.15, min(0.85, cursorY))
-            case 1:
-                startX = cursorX >= 0.5 ? -0.08 : 1.08
-                startY = max(0.18, min(0.82, cursorY + 0.08))
-            default:
-                startX = max(0.15, min(0.85, cursorX))
-                startY = -0.10
-            }
-            cursorCreepers.append(CursorCreeper(
-                id: "cursor-creeper-\(slot)",
-                slotIndex: slot,
-                x: startX,
-                y: startY,
-                speedNorm: slot == 0 ? 3.2 : (slot == 1 ? 2.4 : 2.0),
-                age: 0.0
-            ))
-        }
-
-        var result: [StageActor] = []
-        let stepDt = dt > 0 ? dt : 0.0
-        let bonking = cursorBonkTimer > 0.01
-
-        for i in cursorCreepers.indices {
-            cursorCreepers[i].age += stepDt
-            let slot = cursorCreepers[i].slotIndex
-
-            // Target offset hugging the cursor cleanly without overlapping each other or the pointer tip
-            let desiredOffsetX: Double
-            let desiredOffsetY: Double
-            switch slot {
-            case 0:
-                desiredOffsetX = cursorX > 0.22 ? -0.095 : 0.095
-                desiredOffsetY = 0.02
-            case 1:
-                desiredOffsetX = cursorX < 0.78 ? 0.105 : -0.105
-                desiredOffsetY = 0.03
-            default:
-                desiredOffsetX = 0.0
-                desiredOffsetY = cursorY > 0.24 ? -0.13 : 0.13
-            }
-
-            let targetX = max(0.06, min(0.94, cursorX + desiredOffsetX))
-            let targetY = max(0.08, min(0.90, cursorY + desiredOffsetY))
-
-            let dx = targetX - cursorCreepers[i].x
-            let dy = targetY - cursorCreepers[i].y
-            let dist = sqrt(dx * dx + dy * dy)
-
-            if stepDt > 0 {
-                // Smooth exponential creep toward cursor
-                let follow = 1.0 - exp(-cursorCreepers[i].speedNorm * stepDt)
-                cursorCreepers[i].x += dx * follow
-                cursorCreepers[i].y += dy * follow
-            }
-
-            let facingRight = (cursorX >= cursorCreepers[i].x)
-            let movingFactor = min(1.0, dist * 12.0)
-            let sneakBob = -abs(sin(cursorCreepers[i].age * 7.5 + Double(slot) * 1.4)) * 10.0 * movingFactor
-            let bonkHop = bonking ? -abs(sin(cursorBonkTimer * .pi * 4.0)) * 18.0 : 0.0
-            let tilt = (facingRight ? 4.0 : -4.0) * movingFactor + (bonking ? sin(cursorBonkTimer * 30.0) * 12.0 : sin(cursorCreepers[i].age * 2.0 + Double(slot)) * 1.8)
-            let sx = bonking ? (1.0 + sin(cursorBonkTimer * 24.0) * 0.08) : 1.0
-            let sy = bonking ? (1.0 - sin(cursorBonkTimer * 24.0) * 0.08) : 1.0
-
-            let caption: String?
-            if bonking && slot == 0 {
-                caption = "bonk?"
-            } else if slot == 0 && cursorCreepers[i].age > 0.9 && cursorCreepers[i].age < 3.6 {
-                caption = "whatcha clickin?"
-            } else if slot == 1 && cursorCreepers[i].age > 0.8 && cursorCreepers[i].age < 2.8 {
-                caption = "peek."
-            } else {
-                caption = nil
-            }
-
-            result.append(StageActor(
-                id: cursorCreepers[i].id,
-                sprite: .blemmiPeekCursor,
-                x: cursorCreepers[i].x,
-                y: cursorCreepers[i].y,
-                offsetY: sneakBob + bonkHop,
-                scale: slot == 0 ? 0.94 : 0.84,
-                scaleX: sx,
-                scaleY: sy,
-                rotationDegrees: tilt,
-                isFlipped: !facingRight,
-                caption: caption,
-                zIndex: 6.5 + Double(slot) * 0.2
-            ))
-        }
-
-        return result
-    }
-
-    /// Blocking Tactic 4 (Growing Stack):
+    /// Blocking Tactic 2 (Growing Stack):
     /// Blemmis bound cleanly in from left/right off-screen edges, crouch-launch with squash-and-stretch,
     /// and keep stacking into bigger and bigger tight shoulder-to-shoulder shapes (up to 28 Blemmis).
     private func buildGrowingStackActors(t: Double) -> [StageActor] {
@@ -1121,7 +920,6 @@ public struct EscalationEngine: Equatable, Sendable {
         guard !relevant.isEmpty else {
             stageActors.removeAll()
             pokeWalkers.removeAll()
-            cursorCreepers.removeAll()
             activeExit = nil
             return
         }
@@ -1137,7 +935,6 @@ public struct EscalationEngine: Equatable, Sendable {
         } else {
             stageActors.removeAll()
             pokeWalkers.removeAll()
-            cursorCreepers.removeAll()
             activeExit = nil
             return
         }
@@ -1311,8 +1108,6 @@ public struct EscalationEngine: Equatable, Sendable {
     private func scenarioOpeningLine(for scenario: BlockingScenario) -> String {
         switch scenario {
         case .candlelight: return "dark now."
-        case .borderCreep: return "marginalia."
-        case .cursorCreep: return "peek."
         case .pyramid: return "hup. stack."
         }
     }

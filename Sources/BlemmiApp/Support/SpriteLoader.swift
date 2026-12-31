@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import BlemmiCore
 
-/// Loads bundled medieval character PNGs and 12-16 fps sprite-sheet clip strips from
+/// Loads bundled medieval character PNGs and crisp zero-fade cel sprite-sheet strips from
 /// either the packaged .app or SwiftPM resource bundle.
 @MainActor
 final class SpriteLoader {
@@ -28,7 +28,7 @@ final class SpriteLoader {
         return img
     }
 
-    /// Returns a pre-sliced frame image from a 12-16 fps horizontal sprite-sheet strip.
+    /// Returns a pre-sliced crisp cel frame from a horizontal sprite-sheet strip.
     func clipFrameImage(for frame: AnimationFrame) -> NSImage? {
         let frames = loadClipFrames(for: frame.clip)
         guard !frames.isEmpty else { return nil }
@@ -90,13 +90,12 @@ final class SpriteLoader {
     }
 }
 
-/// Reusable SwiftUI view rendering either a fluid 12-16 fps clip frame or a static medieval sprite.
+/// Reusable SwiftUI view rendering crisp hard-step cel frames or static medieval sprites with zero crossfade.
 @MainActor
 struct CharacterSpriteView: View {
     let character: CharacterID
     var size: CGFloat = 120
     var flipped: Bool = false
-    var smoothCrossfade: Bool = false
     var clipFrame: AnimationFrame? = nil
 
     var body: some View {
@@ -113,8 +112,6 @@ struct CharacterSpriteView: View {
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fit)
                     .scaleEffect(x: flipped ? -1 : 1, y: 1)
-                    .id(smoothCrossfade ? character.rawValue : "static")
-                    .transition(smoothCrossfade ? .opacity : .identity)
             } else {
                 Image(systemName: "shield.lefthalf.filled")
                     .resizable()
@@ -124,9 +121,7 @@ struct CharacterSpriteView: View {
             }
         }
         .frame(width: size, height: size)
-        .animation(
-            (clipFrame == nil && smoothCrossfade) ? .easeInOut(duration: 0.12) : nil,
-            value: character
-        )
+        .animation(nil, value: clipFrame)
+        .animation(nil, value: character)
     }
 }

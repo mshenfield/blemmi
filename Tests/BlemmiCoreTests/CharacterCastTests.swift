@@ -3,7 +3,7 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 38)
+        XCTAssertEqual(CharacterID.allCases.count, 47)
         for character in CharacterID.allCases {
             XCTAssertFalse(character.displayName.isEmpty)
             XCTAssertFalse(character.note.isEmpty)
@@ -13,10 +13,11 @@ final class CharacterCastTests: XCTestCase {
             }
         }
         let kinds = Set(CharacterID.allCases.map(\.kind))
-        XCTAssertEqual(kinds, [.blemmye, .angel, .candle, .ornament])
+        XCTAssertEqual(kinds, [.blemmye, .angel, .candle])
         XCTAssertEqual(SeatedActivity.allCases.count, 3)
         XCTAssertTrue(SeatedActivity.reading.loopSteps.map(\.sprite).contains(.blemmiRead5))
-        XCTAssertEqual(AnimationClipID.allCases.count, 10)
+        XCTAssertEqual(AnimationClipID.allCases.count, 9)
+        XCTAssertEqual(ClickReactionKind.allCases, [.lookUpConcerned, .shakeClub])
     }
 
     func testDesynchronizedSeatedActorsVaryAcrossSeeds() {
@@ -46,9 +47,10 @@ final class CharacterCastTests: XCTestCase {
             let clipURL = clipsDir.appendingPathComponent("\(clip.rawValue).png")
             XCTAssertTrue(
                 FileManager.default.fileExists(atPath: clipURL.path),
-                "Missing bundled 12-16fps clip strip PNG: \(clipURL.path)"
+                "Missing bundled cel clip strip PNG: \(clipURL.path)"
             )
-            XCTAssertGreaterThanOrEqual(clip.fps, 12.0)
+            XCTAssertGreaterThanOrEqual(clip.frameCount, 3)
+            XCTAssertGreaterThanOrEqual(clip.fps, 8.0)
             XCTAssertLessThanOrEqual(clip.fps, 16.0)
         }
     }

@@ -10,7 +10,6 @@ final class OverlayCoordinator {
     private var companionPanel: NSPanel?
     private var stagePanel: NSPanel?
     private var dimmerPanels: [NSPanel] = []
-    private var globalMouseMonitor: Any?
 
     func bind(appState: AppState) {
         self.appState = appState
@@ -30,17 +29,6 @@ final class OverlayCoordinator {
             hosting.layer?.backgroundColor = NSColor.clear.cgColor
             panel.contentView = hosting
             companionPanel = panel
-        }
-        if globalMouseMonitor == nil {
-            globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    guard let self, let state = self.appState else { return }
-                    if state.escalation.activeScenario == .cursorCreep && state.escalation.tier >= .admonition {
-                        state.escalation.notifyCursorClick()
-                        self.syncOverlays(from: state)
-                    }
-                }
-            }
         }
         companionPanel?.orderFrontRegardless()
     }
@@ -62,8 +50,8 @@ final class OverlayCoordinator {
         let dimOpacity = dimEnabled ? state.escalation.effectiveDimOpacity : 0.0
         updateDimmers(opacity: dimOpacity)
 
-        // 3. Keep stage engine synced with the corner Blemmi's position and live mouse cursor
-        syncCornerAndCursorPositions(into: state)
+        // 3. Keep stage engine synced with the corner Blemmi's position (so candle flames launch from it)
+        syncCornerPosition(into: state)
 
         // 4. Full-screen transparent choreography stage (click-through so Mac stays usable)
         updateStage(visible: state.escalation.hasStageVisuals, state: state)
@@ -72,33 +60,21 @@ final class OverlayCoordinator {
         companionPanel?.orderFrontRegardless()
     }
 
-    private func syncCornerAndCursorPositions(into state: AppState) {
+    private func syncCornerPosition(into state: AppState) {
+        guard let compFrame = companionPanel?.frame else { return }
         let targetScreen = NSScreen.main ?? NSScreen.screens.first
         let stageFrame = stagePanel?.frame ?? targetScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         guard stageFrame.width > 1, stageFrame.height > 1 else { return }
 
-        if let compFrame = companionPanel?.frame {
-            let spriteCenterX = compFrame.origin.x + compFrame.size.width * 0.5
-            let spriteCenterY = compFrame.origin.y + 105.0
-            let normX = max(0.05, min(0.95, Double((spriteCenterX - stageFrame.origin.x) / stageFrame.width)))
-            let normY = max(0.05, min(0.95, 1.0 - Double((spriteCenterY - stageFrame.origin.y) / stageFrame.height)))
-            state.escalation.cornerOriginX = normX
-            state.escalation.cornerOriginY = normY
-        }
-
-        let mouse = NSEvent.mouseLocation
-        let cursorNormX = max(0.02, min(0.98, Double((mouse.x - stageFrame.origin.x) / stageFrame.width)))
-        let cursorNormY = max(0.02, min(0.98, 1.0 - Double((mouse.y - stageFrame.origin.y) / stageFrame.height)))
-        state.escalation.cursorX = cursorNormX
-        state.escalation.cursorY = cursorNormY
+        let spriteCenterX = compFrame.origin.x + compFrame.size.width * 0.5
+        let spriteCenterY = compFrame.origin.y + 105.0
+        let normX = max(0.05, min(0.95, Double((spriteCenterX - stageFrame.origin.x) / stageFrame.width)))
+        let normY = max(0.05, min(0.95, 1.0 - Double((spriteCenterY - stageFrame.origin.y) / stageFrame.height)))
+        state.escalation.cornerOriginX = normX
+        state.escalation.cornerOriginY = normY
     }
 
     func hideAll() {
-        if let monitor = globalMouseMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalMouseMonitor = nil
-        }
-
         companionPanel?.orderOut(nil)
         companionPanel = nil
 

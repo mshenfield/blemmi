@@ -153,27 +153,22 @@ struct SessionSetupView: View {
 
                         Divider()
 
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(spacing: 12) {
                             Text("Animations")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 68, alignment: .leading)
-                                .padding(.top, 2)
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                                spacing: 6
-                            ) {
-                                ForEach(BlockingScenario.allCases) { scenario in
-                                    Toggle(
-                                        scenario.label,
-                                        isOn: Binding(
-                                            get: { appState.isScenarioEnabled(scenario) },
-                                            set: { _ in appState.toggleScenario(scenario) }
-                                        )
+                            ForEach(BlockingScenario.allCases) { scenario in
+                                Toggle(
+                                    scenario.label,
+                                    isOn: Binding(
+                                        get: { appState.isScenarioEnabled(scenario) },
+                                        set: { _ in appState.toggleScenario(scenario) }
                                     )
-                                    .toggleStyle(.checkbox)
-                                }
+                                )
+                                .toggleStyle(.checkbox)
                             }
+                            Spacer()
                         }
                         .font(.system(size: 11))
 

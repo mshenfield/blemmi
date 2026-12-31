@@ -1,8 +1,8 @@
 import Foundation
 
-/// Canonical hub poses in Blemmi's seamless animation transition graph.
-/// Every 12-16 fps loop, bridge clip, and click reaction starts and ends on a hub pose,
-/// preventing visual jumps between states.
+/// Canonical hub poses in Blemmi's seamless cel animation transition graph.
+/// Every hand-drawn cel loop, bridge clip, and silent click reaction starts and ends on a hub pose,
+/// preventing visual jumps between states without any crossfade or optical-flow blending.
 public enum PoseNode: String, Codable, CaseIterable, Sendable {
     case seatedRest
     case reading
@@ -19,11 +19,10 @@ public enum PoseNode: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Interactive click reactions wired directly into the Hub-Pose Transition Graph.
+/// Silent interactive click reactions wired directly into the Hub-Pose Transition Graph.
 public enum ClickReactionKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case lookUpConcerned
     case shakeClub
-    case snuffCandle
 
     public var id: String { rawValue }
 
@@ -31,14 +30,13 @@ public enum ClickReactionKind: String, Codable, CaseIterable, Identifiable, Send
         switch self {
         case .lookUpConcerned: return "Look up concerned"
         case .shakeClub: return "Shake club"
-        case .snuffCandle: return "Snuff candle"
         }
     }
 
     /// Hub pose that this reaction starts and ends on.
     public var hubNode: PoseNode {
         switch self {
-        case .lookUpConcerned, .snuffCandle:
+        case .lookUpConcerned:
             return .seatedRest
         case .shakeClub:
             return .clubSwing
@@ -49,21 +47,12 @@ public enum ClickReactionKind: String, Codable, CaseIterable, Identifiable, Send
         switch self {
         case .lookUpConcerned: return .reactConcerned
         case .shakeClub: return .reactShakeClub
-        case .snuffCandle: return .reactSnuffCandle
-        }
-    }
-
-    public var quips: [String] {
-        switch self {
-        case .lookUpConcerned: return ["hmm?", "oi?", "uh...", "wuh?"]
-        case .shakeClub: return ["bonk?", "hrm!", "eh!", "shoo."]
-        case .snuffCandle: return ["pffft.", "snuff.", "hush.", "poof."]
         }
     }
 }
 
-/// 12-16 fps optical-flow sprite-sheet clip bundled under `Sprites/Clips/<rawValue>.png`.
-/// Each strip stores `frameCount` square `256x256` RGBA frames side-by-side horizontally.
+/// Hand-drawn / masked-prop zero-fade cel sprite-sheet clip bundled under `Sprites/Clips/<rawValue>.png`.
+/// Each strip stores `frameCount` crisp `384x384` RGBA frames side-by-side horizontally.
 public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendable {
     case loopReading = "clip_loop_reading"
     case loopClub = "clip_loop_club"
@@ -74,36 +63,38 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
     case bridgeRestToStand = "clip_bridge_rest_stand"
     case reactConcerned = "clip_react_concerned"
     case reactShakeClub = "clip_react_shake_club"
-    case reactSnuffCandle = "clip_react_snuff_candle"
 
     public var id: String { rawValue }
 
-    /// Exact frame count packed horizontally in the PNG sprite strip.
+    /// Exact frame count packed horizontally in the PNG cel strip.
     public var frameCount: Int {
         switch self {
-        case .loopReading: return 22
-        case .loopClub: return 24
-        case .loopCup: return 24
-        case .bridgeRestToRead: return 9
-        case .bridgeRestToClub: return 9
-        case .bridgeRestToCup: return 9
-        case .bridgeRestToStand: return 11
-        case .reactConcerned: return 19
-        case .reactShakeClub: return 18
-        case .reactSnuffCandle: return 23
+        case .loopReading: return 8
+        case .loopClub: return 16
+        case .loopCup: return 9
+        case .bridgeRestToRead: return 3
+        case .bridgeRestToClub: return 3
+        case .bridgeRestToCup: return 3
+        case .bridgeRestToStand: return 8
+        case .reactConcerned: return 10
+        case .reactShakeClub: return 10
         }
     }
 
-    /// Native playback frame rate (12-16 fps for authentic fluid hand-drawn motion).
+    /// Crisp cel playback frame rate (zero fade/morphing; hard-step frame swaps).
     public var fps: Double {
         switch self {
-        case .loopReading: return 12.0
+        case .loopReading: return 10.0
         case .loopClub: return 16.0
-        case .loopCup: return 12.0
-        case .bridgeRestToRead, .bridgeRestToClub, .bridgeRestToCup, .bridgeRestToStand:
-            return 16.0
-        case .reactConcerned, .reactShakeClub, .reactSnuffCandle:
-            return 16.0
+        case .loopCup: return 8.0
+        case .bridgeRestToRead, .bridgeRestToClub, .bridgeRestToCup:
+            return 8.0
+        case .bridgeRestToStand:
+            return 12.0
+        case .reactConcerned:
+            return 10.0
+        case .reactShakeClub:
+            return 14.0
         }
     }
 
@@ -119,7 +110,7 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
         case .loopCup: return .cupSip
         case .bridgeRestToRead, .bridgeRestToClub, .bridgeRestToCup, .bridgeRestToStand:
             return .seatedRest
-        case .reactConcerned, .reactSnuffCandle:
+        case .reactConcerned:
             return .seatedRest
         case .reactShakeClub:
             return .clubSwing
@@ -136,7 +127,7 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
         case .bridgeRestToClub: return .clubSwing
         case .bridgeRestToCup: return .cupSip
         case .bridgeRestToStand: return .standingIdle
-        case .reactConcerned, .reactSnuffCandle: return .seatedRest
+        case .reactConcerned: return .seatedRest
         case .reactShakeClub: return .clubSwing
         }
     }
@@ -161,7 +152,7 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
     }
 }
 
-/// Identifies a specific rendered frame inside a 12-16 fps sprite-sheet clip.
+/// Identifies a specific crisp cel frame inside a horizontal sprite-sheet strip.
 public struct AnimationFrame: Equatable, Sendable {
     public let clip: AnimationClipID
     public let frameIndex: Int
@@ -172,7 +163,7 @@ public struct AnimationFrame: Equatable, Sendable {
     }
 }
 
-/// A scheduled edge traversal or reaction clip in the Hub-Pose Graph.
+/// A scheduled edge traversal or silent reaction clip in the Hub-Pose Graph.
 public struct QueuedClipSegment: Equatable, Sendable {
     public let clip: AnimationClipID
     public let reversed: Bool
@@ -192,9 +183,9 @@ public struct QueuedClipSegment: Equatable, Sendable {
     }
 }
 
-/// Deterministic Hub-Pose Transition Graph player running at 12-16 fps.
-/// Guarantees every transition between calm activities, standing up/crouching, and click reactions
-/// traverses explicit bridge clips through `.seatedRest` with zero teleporting or popping.
+/// Deterministic Hub-Pose Transition Graph player stepping crisp drawn cel frames.
+/// Guarantees every transition between calm activities, standing up/sitting down, and silent click reactions
+/// traverses explicit drawn bridge clips through `.seatedRest` with zero crossfades or teleporting.
 public struct PoseGraphPlayer: Equatable, Sendable {
     public private(set) var currentNode: PoseNode
     public private(set) var desiredNode: PoseNode
@@ -210,7 +201,7 @@ public struct PoseGraphPlayer: Equatable, Sendable {
         self.desiredNode = initialNode
     }
 
-    /// True while playing any bridge transition or click reaction clip.
+    /// True while playing any bridge transition or silent click reaction clip.
     public var isTransitioningOrReacting: Bool {
         activeSegment != nil || !queuedSegments.isEmpty
     }
@@ -253,7 +244,7 @@ public struct PoseGraphPlayer: Equatable, Sendable {
         }
     }
 
-    /// Plays a click reaction seamlessly from the current pose, then returns cleanly to `desiredNode`.
+    /// Plays a silent click reaction seamlessly from the current pose, then returns cleanly to `desiredNode`.
     public mutating func triggerReaction(_ reaction: ClickReactionKind) {
         let anchor = activeSegment?.targetNode ?? currentNode
         var plan: [QueuedClipSegment] = []
@@ -285,7 +276,7 @@ public struct PoseGraphPlayer: Equatable, Sendable {
         activeReaction = nil
     }
 
-    /// Advances the 12-16 fps graph clock by `dt` seconds.
+    /// Advances the graph clock by `dt` seconds.
     public mutating func step(dt: Double) {
         guard dt > 0 else { return }
 
@@ -313,7 +304,7 @@ public struct PoseGraphPlayer: Equatable, Sendable {
             return
         }
 
-        // Steady-state laconic loop playback on current hub node
+        // Steady-state laconic cel loop playback on current hub node
         guard let loopClip = AnimationClipID.loopClip(for: currentNode) else {
             return
         }
@@ -328,15 +319,15 @@ public struct PoseGraphPlayer: Equatable, Sendable {
             loopElapsed = 0.0
             // Calm, laconic hold between cycles so Blemmi doesn't look frantic
             switch currentNode {
-            case .reading: loopPauseRemaining = 1.6
+            case .reading: loopPauseRemaining = 2.2
             case .clubSwing: loopPauseRemaining = 0.35
-            case .cupSip: loopPauseRemaining = 1.4
+            case .cupSip: loopPauseRemaining = 1.8
             default: loopPauseRemaining = 0.0
             }
         }
     }
 
-    /// Samples the current 12-16 fps clip frame (returns `nil` only when standing fully idle on `.standingIdle`
+    /// Samples the current crisp cel frame (returns `nil` only when standing fully idle on `.standingIdle`
     /// where `EscalationEngine` chooses pointing/watching/charging alert poses).
     public var currentFrame: AnimationFrame? {
         if let seg = activeSegment {
@@ -358,7 +349,7 @@ public struct PoseGraphPlayer: Equatable, Sendable {
         return nil
     }
 
-    /// Normalized standing progress (`0.0` seated, `1.0` standing) derived directly from the graph bridge.
+    /// Normalized standing progress (`0.0` seated, `1.0` standing) derived directly from the 8-cel stand-up bridge.
     public var standProgress: Double {
         if let seg = activeSegment, seg.clip == .bridgeRestToStand {
             let p = max(0.0, min(1.0, segmentElapsed / seg.clip.duration))

@@ -41,28 +41,23 @@ struct CastAndHelpView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(spacing: 12) {
                             Text("Enabled:")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 58, alignment: .leading)
-                                .padding(.top, 2)
-                            LazyVGrid(
-                                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
-                                spacing: 6
-                            ) {
-                                ForEach(BlockingScenario.allCases) { scenario in
-                                    Toggle(
-                                        scenario.label,
-                                        isOn: Binding(
-                                            get: { appState.isScenarioEnabled(scenario) },
-                                            set: { _ in appState.toggleScenario(scenario) }
-                                        )
+                            ForEach(BlockingScenario.allCases) { scenario in
+                                Toggle(
+                                    scenario.label,
+                                    isOn: Binding(
+                                        get: { appState.isScenarioEnabled(scenario) },
+                                        set: { _ in appState.toggleScenario(scenario) }
                                     )
-                                    .toggleStyle(.checkbox)
-                                    .font(.system(size: 11))
-                                }
+                                )
+                                .toggleStyle(.checkbox)
+                                .font(.system(size: 11))
                             }
+                            Spacer()
                         }
 
                         HStack(spacing: 12) {
@@ -155,9 +150,9 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Idle", value: "Fluid 12-16 fps reading (with page settle), club swing, and warm cup—switching seamlessly through the hub-pose graph roughly every 7 minutes.")
-                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner-launched flames), Border Creep (window-scaling gold-leaf vines), Cursor Creep (shield-peeking cursor stalkers), and Growing Stack.")
-                    HelpRow(key: "Clicking", value: "Click corner Blemmi anytime to trigger graph-connected reactions: look up concerned, shake club, or snuff a candle.")
+                    HelpRow(key: "Idle", value: "Hand-drawn frame-by-frame reading (with page settle), masked-prop club swing, and warm cup—bridging through resting hub poses every ~7 minutes with zero fade transitions.")
+                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner-launched flames while Blemmi stays seated) and Growing Stack (drawn 8-cel stand-up + bounding stack).")
+                    HelpRow(key: "Clicking", value: "Click corner Blemmi for silent graph-connected reactions (look up concerned or shake club) with no speech bubble.")
                     HelpRow(key: "Exits", value: "Configurable exits when returning to work: smooth Cartwheel off-screen and/or Angel carry-away.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Modes", value: "Defaults to blocking specific websites (all apps allowed). Optional toggle below switches to traditional allowed-apps mode; macOS system apps are always allowed.")
