@@ -44,18 +44,18 @@ public enum SeatedActivity: String, Codable, CaseIterable, Identifiable, Sendabl
                 (.blemmiRead3b, 0.10),
                 (.blemmiRead4, 0.10),
                 (.blemmiRead4b, 0.10),
-                (.blemmiRead5, 0.18) // Crisp hand-drawn page settle onto left side
+                (.blemmiRead5, 0.18)
             ]
         case .clubSwing:
             return [
-                (.blemmiClub1, 0.55),
-                (.blemmiClub1b, 0.16),
-                (.blemmiClub2, 0.16),
-                (.blemmiClub2b, 0.16),
-                (.blemmiClub3, 0.55),
-                (.blemmiClub2b, 0.16),
-                (.blemmiClub2, 0.16),
-                (.blemmiClub1b, 0.16)
+                (.blemmiClub1, 0.45),
+                (.blemmiClubWideR, 0.22),
+                (.blemmiClub1, 0.12),
+                (.blemmiClubWideMid, 0.10),
+                (.blemmiClubWideL1, 0.12),
+                (.blemmiClubWideL2, 0.24),
+                (.blemmiClubWideL1, 0.12),
+                (.blemmiClubWideMid, 0.10)
             ]
         case .cupSip:
             return [
@@ -91,11 +91,11 @@ public enum SeatedActivity: String, Codable, CaseIterable, Identifiable, Sendabl
     }
 }
 
-/// Every hand-drawn illustrated cel frame in Blemmi's cast (47 PNGs total:
-/// 28 aligned seated/reaction cels, 6 sequential stand-up cels, 8 standing/cartwheel poses,
-/// 2 carrier Angel frames, and 3 flickering beeswax candle frames).
+/// Every hand-drawn illustrated cel frame in Blemmi's cast (62 PNGs total:
+/// 39 pixel-locked seated/club/reaction cels, 6 stout stand-up cels, 4 standing-transition cels,
+/// 8 proportion-matched stout standing/exit poses, 2 carrier Angel frames, and 3 beeswax candle frames).
 public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
-    // 28 pixel-locked seated & click-reaction cels
+    // 39 pixel-locked seated, hand-drawn club sub-animation & silent click-reaction cels
     case blemmiSeatedRest = "blemmi_seated_rest"
     case blemmiReachScroll = "blemmi_reach_scroll"
     case blemmiReachClub = "blemmi_reach_club"
@@ -115,6 +115,17 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     case blemmiClub2 = "blemmi_club_2"
     case blemmiClub2b = "blemmi_club_2b"
     case blemmiClub3 = "blemmi_club_3"
+    case blemmiClubWideR = "blemmi_club_wide_r"
+    case blemmiClubWideMid = "blemmi_club_wide_mid"
+    case blemmiClubWideL1 = "blemmi_club_wide_l1"
+    case blemmiClubWideL2 = "blemmi_club_wide_l2"
+    case blemmiClubTwirl1 = "blemmi_club_twirl_1"
+    case blemmiClubTwirl2 = "blemmi_club_twirl_2"
+    case blemmiClubTwirl3 = "blemmi_club_twirl_3"
+    case blemmiClubTapUp = "blemmi_club_tap_up"
+    case blemmiClubTapDown = "blemmi_club_tap_down"
+    case blemmiClubShoulderMid = "blemmi_club_shoulder_mid"
+    case blemmiClubShoulderRest = "blemmi_club_shoulder_rest"
 
     case blemmiCup1 = "blemmi_cup_1"
     case blemmiCup1b = "blemmi_cup_1b"
@@ -129,15 +140,21 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     case blemmiShakeClub1 = "blemmi_shake_club_1"
     case blemmiShakeClub2 = "blemmi_shake_club_2"
 
-    // 6 footline-locked drawn stand-up in-between cels (seated -> full standing)
+    // 6 footline-locked drawn stout stand-up in-between cels (seated -> stout standing)
     case blemmiStand1 = "blemmi_stand_1"
     case blemmiStand2 = "blemmi_stand_2"
-    case blemmiStand3 = "blemmi_stand_3"
+    case blemmiStand2b = "blemmi_stand_2b"
     case blemmiStand3b = "blemmi_stand_3b"
     case blemmiStand4 = "blemmi_stand_4"
     case blemmiStand5 = "blemmi_stand_5"
 
-    // 8 normalized standing & exit Blemmi poses
+    // 4 pixel-locked standing-to-pointing & standing-to-alert transition cels
+    case blemmiPointT1 = "blemmi_point_t1"
+    case blemmiPointT2 = "blemmi_point_t2"
+    case blemmiPointT3 = "blemmi_point_t3"
+    case blemmiAlertMid = "blemmi_alert_mid"
+
+    // 8 proportion-matched stout standing & exit Blemmi poses
     case blemmiDone = "blemmi_done"
     case blemmiWatching = "blemmi_watching"
     case blemmiPointing = "blemmi_pointing"
@@ -181,15 +198,25 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiRead1, .blemmiRead2: return "Blemmi (Reading)"
         case .blemmiRead2b, .blemmiRead3, .blemmiRead3b, .blemmiRead4, .blemmiRead4b, .blemmiRead5:
             return "Blemmi (Page Turn)"
-        case .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3:
-            return "Blemmi (Club Swing)"
+        case .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3,
+             .blemmiClubWideR, .blemmiClubWideMid, .blemmiClubWideL1, .blemmiClubWideL2:
+            return "Blemmi (Wide Club Swing)"
+        case .blemmiClubTwirl1, .blemmiClubTwirl2, .blemmiClubTwirl3:
+            return "Blemmi (Club Flourish)"
+        case .blemmiClubTapUp, .blemmiClubTapDown:
+            return "Blemmi (Club Tap)"
+        case .blemmiClubShoulderMid, .blemmiClubShoulderRest:
+            return "Blemmi (Shoulder Rest)"
         case .blemmiCup1, .blemmiCup1b, .blemmiCup2, .blemmiCup2b, .blemmiCup3:
             return "Blemmi (Warm Cup)"
         case .blemmiConjure1, .blemmiConjure2: return "Blemmi (Lighting Candle)"
         case .blemmiConcernedMid, .blemmiConcernedUp: return "Blemmi (Concerned)"
         case .blemmiShakeClub1, .blemmiShakeClub2: return "Blemmi (Club Shake)"
-        case .blemmiStand1, .blemmiStand2, .blemmiStand3, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
+        case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
             return "Blemmi (Standing Up)"
+        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3:
+            return "Blemmi (Club Handoff)"
+        case .blemmiAlertMid: return "Blemmi (Hoist Club)"
         case .blemmiDone: return "Blemmi (Done)"
         case .blemmiWatching: return "Blemmi (Watching)"
         case .blemmiPointing: return "Blemmi (Pointing)"
@@ -210,8 +237,11 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiReachScroll, .blemmiRead1, .blemmiRead2, .blemmiRead2b,
              .blemmiRead3, .blemmiRead3b, .blemmiRead4, .blemmiRead4b, .blemmiRead5:
             return "Hand-drawn 8-cel page turn and settle with zero fade transitions."
-        case .blemmiReachClub, .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3:
-            return "Crisp masked-prop club swing smoothly rotating back and forth."
+        case .blemmiReachClub, .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3,
+             .blemmiClubWideR, .blemmiClubWideMid, .blemmiClubWideL1, .blemmiClubWideL2,
+             .blemmiClubTwirl1, .blemmiClubTwirl2, .blemmiClubTwirl3,
+             .blemmiClubTapUp, .blemmiClubTapDown, .blemmiClubShoulderMid, .blemmiClubShoulderRest:
+            return "Hand-drawn club routines randomly mixing wide swings, overhead flourishes, ground taps, and shoulder rests."
         case .blemmiReachCup, .blemmiCup1, .blemmiCup1b, .blemmiCup2, .blemmiCup2b, .blemmiCup3:
             return "Drawn 9-cel warm clay cup lift, sip, and unhurried lower."
         case .blemmiConjure1, .blemmiConjure2:
@@ -220,14 +250,18 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Silent click reaction: looks straight up with wide concerned brows."
         case .blemmiShakeClub1, .blemmiShakeClub2:
             return "Silent click reaction: hoists and briskly shakes its knobby club."
-        case .blemmiStand1, .blemmiStand2, .blemmiStand3, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
-            return "Drawn 8-cel stand-up sequence: plants hands, squats, grabs club & shield, and rises."
+        case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
+            return "Drawn 8-cel stout stand-up sequence matching seated Blemmi proportions."
+        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3:
+            return "Hand-drawn 5-cel transition passing the club to the shield hand and extending a pointing finger."
+        case .blemmiAlertMid:
+            return "Hand-drawn transition hoisting the wooden club aloft."
         case .blemmiDone:
-            return "Laurel sprig when you return to your task."
+            return "Stout Blemmi holding a laurel sprig when you return to your task."
         case .blemmiWatching:
-            return "Stands tall with club and riveted shield."
+            return "Stout Blemmi standing guard with club and riveted shield."
         case .blemmiPointing:
-            return "Points back toward your task."
+            return "Points sternly back toward your task with club tucked in shield hand."
         case .blemmiTorch:
             return "Candle-snuffer and taper. Dims the lights."
         case .blemmiCharging:
@@ -277,15 +311,15 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         [
             .blemmiSeatedRest,
             .blemmiRead3b,
-            .blemmiClub1,
+            .blemmiClubWideL2,
+            .blemmiClubTwirl2,
             .blemmiCup3,
-            .blemmiStand3,
-            .blemmiConcernedUp,
-            .blemmiShakeClub1,
-            .candle1,
+            .blemmiStand2b,
             .blemmiWatching,
+            .blemmiPointing,
             .blemmiBrace,
             .blemmiCartwheel1,
+            .candle1,
             .angelCarry1
         ]
     }
@@ -298,8 +332,11 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiReachScroll, .blemmiRead1, .blemmiRead2, .blemmiRead2b,
              .blemmiRead3, .blemmiRead3b, .blemmiRead4, .blemmiRead4b, .blemmiRead5:
             return ["hmm.", "skritch.", "flip.", "mm."]
-        case .blemmiReachClub, .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3:
-            return ["fwoosh.", "whirl.", "swish.", "bonk?"]
+        case .blemmiReachClub, .blemmiClub1, .blemmiClub1b, .blemmiClub2, .blemmiClub2b, .blemmiClub3,
+             .blemmiClubWideR, .blemmiClubWideMid, .blemmiClubWideL1, .blemmiClubWideL2,
+             .blemmiClubTwirl1, .blemmiClubTwirl2, .blemmiClubTwirl3,
+             .blemmiClubTapUp, .blemmiClubTapDown, .blemmiClubShoulderMid, .blemmiClubShoulderRest:
+            return ["fwoosh.", "whirl.", "bonk.", "tap tap."]
         case .blemmiReachCup, .blemmiCup1, .blemmiCup1b, .blemmiCup2, .blemmiCup2b, .blemmiCup3:
             return ["sipp.", "mm.", "warm.", "ah."]
         case .blemmiConjure1, .blemmiConjure2:
@@ -308,8 +345,10 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return ["hmm?", "oi?", "uh..."]
         case .blemmiShakeClub1, .blemmiShakeClub2:
             return ["bonk?", "hrm!", "eh!"]
-        case .blemmiStand1, .blemmiStand2, .blemmiStand3, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
+        case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
             return ["hup.", "oof.", "up."]
+        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3, .blemmiAlertMid:
+            return ["oi.", "hup.", "yonder."]
         case .blemmiDone:
             return ["mhm.", "aye.", "good.", "nyeh."]
         case .blemmiWatching:

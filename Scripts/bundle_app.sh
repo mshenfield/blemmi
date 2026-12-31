@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Blemmi"
 BUNDLE_ID="com.blemmi.app"
-VERSION="${BLEMMI_VERSION:-2.1.0}"
+VERSION="${BLEMMI_VERSION:-2.2.0}"
 BUILD_DIR="${ROOT_DIR}/dist"
 APP_BUNDLE="${BUILD_DIR}/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"

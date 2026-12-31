@@ -150,8 +150,8 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Idle", value: "Hand-drawn frame-by-frame reading (with page settle), masked-prop club swing, and warm cup—bridging through resting hub poses every ~7 minutes with zero fade transitions.")
-                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner-launched flames while Blemmi stays seated) and Growing Stack (drawn 8-cel stand-up + bounding stack).")
+                    HelpRow(key: "Idle", value: "Hand-drawn frame-by-frame reading (with page settle), 4 randomly mixed club routines (wide swings, flourishes, taps, shoulder rest), and warm cup—bridging through resting hub poses every ~7 minutes with zero fade transitions.")
+                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner-launched flames while Blemmi stays seated) and Growing Stack (drawn 8-cel stout stand-up, 5-cel club-handoff pointing, and bounding stack).")
                     HelpRow(key: "Clicking", value: "Click corner Blemmi for silent graph-connected reactions (look up concerned or shake club) with no speech bubble.")
                     HelpRow(key: "Exits", value: "Configurable exits when returning to work: smooth Cartwheel off-screen and/or Angel carry-away.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")

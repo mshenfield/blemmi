@@ -185,7 +185,7 @@ public struct EscalationEngine: Equatable, Sendable {
 
     /// Corner Blemmi stand-up state (`0.0` = compact seated, `1.0` = uncrouched standing taller/bigger).
     public private(set) var cornerStandProgress: Double = 0.0
-    public private(set) var cornerScale: Double = 0.88
+    public private(set) var cornerScale: Double = 0.90
     public private(set) var cornerScaleX: Double = 1.0
     public private(set) var cornerScaleY: Double = 1.0
 
@@ -493,7 +493,7 @@ public struct EscalationEngine: Equatable, Sendable {
         calmStreakSeconds = 0
         poseGraph.reset(to: PoseNode(activity: currentSeatedActivity))
         cornerStandProgress = 0.0
-        cornerScale = 0.88
+        cornerScale = 0.90
         cornerScaleX = 1.0
         cornerScaleY = 1.0
         activityElapsed = 0
@@ -533,13 +533,29 @@ public struct EscalationEngine: Equatable, Sendable {
     }
 
     private mutating func syncPoseGraphTarget() {
-        if tier >= .warning && !staysSeatedForActiveTactic {
-            poseGraph.setDesiredNode(.standingIdle)
-        } else if staysSeatedForActiveTactic {
+        if staysSeatedForActiveTactic {
             // Stays calmly sitting & reading while candle flames cover the screen
             poseGraph.setDesiredNode(.reading)
-        } else {
+            return
+        }
+
+        switch tier {
+        case .calm:
             poseGraph.setDesiredNode(PoseNode(activity: currentSeatedActivity))
+        case .warning:
+            // Smoothly alternates standing guard <-> pointing using the 5-cel hand-drawn bridge!
+            let cycle = warningAnimElapsed.truncatingRemainder(dividingBy: 4.8)
+            poseGraph.setDesiredNode(cycle >= 2.2 ? .standingPointing : .standingIdle)
+        case .admonition:
+            poseGraph.setDesiredNode(.standingPointing)
+        case .multiplying, .siege:
+            // Smoothly cycles watching <-> pointing <-> alert using hand-drawn bridges!
+            let phase = Int(warningAnimElapsed / 2.4) % 3
+            switch phase {
+            case 0: poseGraph.setDesiredNode(.standingPointing)
+            case 1: poseGraph.setDesiredNode(.standingAlert)
+            default: poseGraph.setDesiredNode(.standingIdle)
+            }
         }
     }
 
@@ -561,12 +577,16 @@ public struct EscalationEngine: Equatable, Sendable {
 
     private mutating func updateCornerPosture() {
         cornerStandProgress = poseGraph.standProgress
-        // Because `clip_bridge_rest_stand` bakes the exact physical height growth from seated (336/512)
-        // to full standing (468/512) directly into its 8 footline-locked cels, displaying the stand-up
-        // bridge at standing scale `1.16` matches seated scale `0.88` at frame 0 (within 0.7pt) and
-        // full standing `1.16` at frame 7 with zero double-scaling or pop.
-        let isStandBridge = (poseGraph.activeSegment?.clip == .bridgeRestToStand)
-        cornerScale = (isStandBridge || poseGraph.currentNode == .standingIdle) ? 1.16 : 0.88
+        // Because `clip_bridge_rest_stand` bakes exact constant torso volume from seated (356/512)
+        // to stout standing (438/512) directly into its 8 footline-locked cels, standing scale `1.13`
+        // matches seated scale `0.90` at frame 0 within 0.2pt with zero double-scaling or pop.
+        let isStandingClip: Bool
+        if let seg = poseGraph.activeSegment {
+            isStandingClip = seg.clip == .bridgeRestToStand || seg.clip == .bridgeWatchToPoint || seg.clip == .bridgeWatchToAlert
+        } else {
+            isStandingClip = poseGraph.currentNode.isStanding
+        }
+        cornerScale = isStandingClip ? 1.13 : 0.90
         cornerScaleX = 1.0
         cornerScaleY = 1.0
 
@@ -579,11 +599,21 @@ public struct EscalationEngine: Equatable, Sendable {
                 cornerCharacter = (Int(poseGraph.segmentElapsed * 10.0) % 2 == 0) ? .blemmiShakeClub1 : .blemmiShakeClub2
             case .bridgeRestToStand:
                 let standSprites: [CharacterID] = [
-                    .blemmiSeatedRest, .blemmiStand1, .blemmiStand2, .blemmiStand3,
+                    .blemmiSeatedRest, .blemmiStand1, .blemmiStand2, .blemmiStand2b,
                     .blemmiStand3b, .blemmiStand4, .blemmiStand5, .blemmiWatching
                 ]
                 let idx = poseGraph.currentFrame?.frameIndex ?? 0
                 cornerCharacter = standSprites[max(0, min(standSprites.count - 1, idx))]
+            case .bridgeWatchToPoint:
+                let pointSprites: [CharacterID] = [
+                    .blemmiWatching, .blemmiPointT1, .blemmiPointT2, .blemmiPointT3, .blemmiPointing
+                ]
+                let idx = poseGraph.currentFrame?.frameIndex ?? 0
+                cornerCharacter = pointSprites[max(0, min(pointSprites.count - 1, idx))]
+            case .bridgeWatchToAlert:
+                let alertSprites: [CharacterID] = [.blemmiWatching, .blemmiAlertMid, .blemmiCharging]
+                let idx = poseGraph.currentFrame?.frameIndex ?? 0
+                cornerCharacter = alertSprites[max(0, min(alertSprites.count - 1, idx))]
             case .bridgeRestToRead:
                 cornerCharacter = .blemmiReachScroll
             case .bridgeRestToClub:
@@ -606,18 +636,11 @@ public struct EscalationEngine: Equatable, Sendable {
         case .cupSip:
             cornerCharacter = SeatedActivity.cupSip.sampleSprite(atTime: poseGraph.loopElapsed)
         case .standingIdle:
-            switch tier {
-            case .calm:
-                cornerCharacter = .blemmiDone
-            case .warning:
-                let cycle = warningAnimElapsed.truncatingRemainder(dividingBy: 2.2)
-                cornerCharacter = cycle > 1.55 ? .blemmiPointing : .blemmiWatching
-            case .admonition:
-                cornerCharacter = .blemmiPointing
-            case .multiplying, .siege:
-                let beat = Int(warningAnimElapsed * 1.4) % 3
-                cornerCharacter = beat == 0 ? .blemmiCharging : (beat == 1 ? .blemmiPointing : .blemmiWatching)
-            }
+            cornerCharacter = .blemmiWatching
+        case .standingPointing:
+            cornerCharacter = .blemmiPointing
+        case .standingAlert:
+            cornerCharacter = .blemmiCharging
         }
     }
 

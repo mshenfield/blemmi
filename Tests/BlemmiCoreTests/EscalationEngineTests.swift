@@ -36,12 +36,60 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertTrue(sawBridge, "Activity switch should traverse bridge clips through .seatedRest hub")
     }
 
+    func testClubSwingRandomlyMixesAllFourHandDrawnSubAnimations() {
+        var graph = PoseGraphPlayer(initialNode: .clubSwing, seed: 777)
+        var seenClubClips = Set<AnimationClipID>()
+
+        for _ in 0..<720 {
+            graph.step(dt: EscalationEngine.smoothStepSeconds)
+            if let clip = graph.currentFrame?.clip, AnimationClipID.clubSubClips.contains(clip) {
+                seenClubClips.insert(clip)
+            }
+        }
+
+        XCTAssertEqual(
+            seenClubClips,
+            Set(AnimationClipID.clubSubClips),
+            "Club activity should randomly mix across all 4 hand-drawn sub-animations"
+        )
+    }
+
+    func testStandingToPointingAndAlertTransitionsAreHandDrawnWithoutSittingDown() {
+        var graph = PoseGraphPlayer(initialNode: .standingIdle)
+        graph.setDesiredNode(.standingPointing)
+
+        var seenPointFrames = Set<Int>()
+        for _ in 0..<30 {
+            graph.step(dt: EscalationEngine.smoothStepSeconds)
+            if let frame = graph.currentFrame, frame.clip == .bridgeWatchToPoint {
+                seenPointFrames.insert(frame.frameIndex)
+            }
+            XCTAssertEqual(graph.standProgress, 1.0, accuracy: 0.001, "Standing <-> pointing must stay standing")
+        }
+        XCTAssertEqual(graph.currentNode, .standingPointing)
+        XCTAssertEqual(seenPointFrames.count, AnimationClipID.bridgeWatchToPoint.frameCount)
+
+        // Reverse directly back to standingIdle, then straight to standingAlert
+        graph.setDesiredNode(.standingAlert)
+        var sawReversePoint = false
+        var sawAlertBridge = false
+        for _ in 0..<45 {
+            graph.step(dt: EscalationEngine.smoothStepSeconds)
+            if let seg = graph.activeSegment {
+                if seg.clip == .bridgeWatchToPoint && seg.reversed { sawReversePoint = true }
+                if seg.clip == .bridgeWatchToAlert && !seg.reversed { sawAlertBridge = true }
+            }
+        }
+        XCTAssertTrue(sawReversePoint, "Pointing -> alert should reverse bridgeWatchToPoint cleanly")
+        XCTAssertTrue(sawAlertBridge, "StandingIdle -> alert should play bridgeWatchToAlert cleanly")
+        XCTAssertEqual(graph.currentNode, .standingAlert)
+    }
+
     func testClickReactionsAreSilentDoNotSnuffCandlesAndReturnSeamlessly() {
         var engine = EscalationEngine(seed: 11)
         XCTAssertEqual(engine.poseGraph.currentNode, .reading)
         XCTAssertNil(engine.cornerMessage)
 
-        // 1. Clicking while calm & reading triggers silent lookUpConcerned through .seatedRest and returns to .reading
         let reaction = engine.handleCornerClick()
         XCTAssertEqual(reaction, .lookUpConcerned)
         XCTAssertNil(engine.cornerMessage, "Clicking Blemmi must stay silent with no speech bubble")
@@ -57,7 +105,6 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertEqual(engine.poseGraph.currentNode, .reading, "Should seamlessly return to reading hub after reaction")
         XCTAssertNil(engine.poseGraph.activeReaction)
 
-        // 2. Explicit shakeClub reaction bridges cleanly and stays silent
         engine.triggerClickReaction(.shakeClub)
         XCTAssertNil(engine.cornerMessage, "Shake club reaction must not display a speech bubble")
         var sawShakeClip = false
@@ -71,7 +118,6 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertTrue(sawShakeClip)
         XCTAssertEqual(engine.poseGraph.currentNode, .reading)
 
-        // 3. Clicking during Candlelight must NOT snuff candles or add click speech text
         var candleEngine = EscalationEngine(seed: 13)
         candleEngine.preferredScenario = .candlelight
         let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "youtube.com")
@@ -89,31 +135,37 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertEqual(candleEngine.cornerMessage, messageBefore, "Clicking must NOT overwrite cornerMessage during Candlelight")
     }
 
-    func testCornerBlemmiStandsUpThroughDrawnEightCelSequence() {
+    func testCornerBlemmiStandsUpThroughDrawnEightCelSequenceAndPointsSmoothly() {
         var engine = EscalationEngine(seed: 5)
         let seatedScale = engine.cornerScale
         XCTAssertEqual(engine.cornerStandProgress, 0.0, accuracy: 0.001)
 
         engine.tick(evaluation: .distracted(reason: .disallowedApp(appName: "Discord")))
         var seenStandFrames = Set<Int>()
-        for _ in 0..<60 {
+        var sawPointBridge = false
+        for _ in 0..<110 {
             engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-            if let frame = engine.cornerClipFrame, frame.clip == .bridgeRestToStand {
-                seenStandFrames.insert(frame.frameIndex)
+            if let frame = engine.cornerClipFrame {
+                if frame.clip == .bridgeRestToStand {
+                    seenStandFrames.insert(frame.frameIndex)
+                }
+                if frame.clip == .bridgeWatchToPoint {
+                    sawPointBridge = true
+                }
             }
         }
 
-        XCTAssertEqual(seenStandFrames.count, AnimationClipID.bridgeRestToStand.frameCount, "Stand-up should play all 8 drawn stand-up cels")
-        XCTAssertEqual(engine.poseGraph.currentNode, .standingIdle)
+        XCTAssertEqual(seenStandFrames.count, AnimationClipID.bridgeRestToStand.frameCount, "Stand-up should play all 8 drawn stout stand-up cels")
+        XCTAssertTrue(sawPointBridge, "Warning tier should transition cleanly from standing to pointing via bridgeWatchToPoint")
+        XCTAssertTrue(engine.poseGraph.currentNode.isStanding)
         XCTAssertEqual(engine.cornerStandProgress, 1.0, accuracy: 0.01)
-        XCTAssertGreaterThan(engine.cornerScale, seatedScale + 0.2, "Standing Blemmi should grow visibly bigger when uncrouched")
+        XCTAssertGreaterThan(engine.cornerScale, seatedScale + 0.18, "Standing Blemmi should grow visibly bigger when uncrouched")
     }
 
     func testBothBlockingTacticsWorkSeamlessly() {
         XCTAssertEqual(BlockingScenario.allCases, [.candlelight, .pyramid])
         let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "x.com")
 
-        // 1. Candlelight: NO extra Blemmi on screen; corner Blemmi stays seated & reading launching rapid flames
         var candles = EscalationEngine(seed: 7)
         candles.preferredScenario = .candlelight
         candles.cornerOriginX = 0.88
@@ -140,7 +192,6 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(maxCandles, 20)
         XCTAssertEqual(candles.cornerStandProgress, 0.0, accuracy: 0.01)
 
-        // 2. Growing Stack keeps expanding past 6 Blemmis into large screen-covering shapes
         var stack = EscalationEngine(seed: 8)
         stack.preferredScenario = .pyramid
         for _ in 0..<26 {

@@ -3,7 +3,7 @@ import XCTest
 
 final class CharacterCastTests: XCTestCase {
     func testAllCharactersHaveValidMetadataAndQuips() {
-        XCTAssertEqual(CharacterID.allCases.count, 47)
+        XCTAssertEqual(CharacterID.allCases.count, 62)
         for character in CharacterID.allCases {
             XCTAssertFalse(character.displayName.isEmpty)
             XCTAssertFalse(character.note.isEmpty)
@@ -16,7 +16,8 @@ final class CharacterCastTests: XCTestCase {
         XCTAssertEqual(kinds, [.blemmye, .angel, .candle])
         XCTAssertEqual(SeatedActivity.allCases.count, 3)
         XCTAssertTrue(SeatedActivity.reading.loopSteps.map(\.sprite).contains(.blemmiRead5))
-        XCTAssertEqual(AnimationClipID.allCases.count, 9)
+        XCTAssertEqual(AnimationClipID.allCases.count, 14)
+        XCTAssertEqual(AnimationClipID.clubSubClips.count, 4)
         XCTAssertEqual(ClickReactionKind.allCases, [.lookUpConcerned, .shakeClub])
     }
 
