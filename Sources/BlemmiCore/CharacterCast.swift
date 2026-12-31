@@ -148,10 +148,9 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     case blemmiStand4 = "blemmi_stand_4"
     case blemmiStand5 = "blemmi_stand_5"
 
-    // 4 pixel-locked standing-to-pointing & standing-to-alert transition cels
+    // 3 pixel-locked standing-to-pointing & standing-to-alert transition cels
     case blemmiPointT1 = "blemmi_point_t1"
     case blemmiPointT2 = "blemmi_point_t2"
-    case blemmiPointT3 = "blemmi_point_t3"
     case blemmiAlertMid = "blemmi_alert_mid"
 
     // 8 proportion-matched stout standing & exit Blemmi poses
@@ -214,7 +213,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiShakeClub1, .blemmiShakeClub2: return "Blemmi (Club Shake)"
         case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
             return "Blemmi (Standing Up)"
-        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3:
+        case .blemmiPointT1, .blemmiPointT2:
             return "Blemmi (Club Handoff)"
         case .blemmiAlertMid: return "Blemmi (Hoist Club)"
         case .blemmiDone: return "Blemmi (Done)"
@@ -252,7 +251,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Silent click reaction: hoists and briskly shakes its knobby club."
         case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
             return "Drawn 8-cel stout stand-up sequence matching seated Blemmi proportions."
-        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3:
+        case .blemmiPointT1, .blemmiPointT2:
             return "Hand-drawn 5-cel transition passing the club to the shield hand and extending a pointing finger."
         case .blemmiAlertMid:
             return "Hand-drawn transition hoisting the wooden club aloft."
@@ -347,7 +346,7 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return ["bonk?", "hrm!", "eh!"]
         case .blemmiStand1, .blemmiStand2, .blemmiStand2b, .blemmiStand3b, .blemmiStand4, .blemmiStand5:
             return ["hup.", "oof.", "up."]
-        case .blemmiPointT1, .blemmiPointT2, .blemmiPointT3, .blemmiAlertMid:
+        case .blemmiPointT1, .blemmiPointT2, .blemmiAlertMid:
             return ["oi.", "hup.", "yonder."]
         case .blemmiDone:
             return ["mhm.", "aye.", "good.", "nyeh."]

@@ -185,7 +185,7 @@ public struct EscalationEngine: Equatable, Sendable {
 
     /// Corner Blemmi stand-up state (`0.0` = compact seated, `1.0` = uncrouched standing taller/bigger).
     public private(set) var cornerStandProgress: Double = 0.0
-    public private(set) var cornerScale: Double = 0.90
+    public private(set) var cornerScale: Double = 0.82
     public private(set) var cornerScaleX: Double = 1.0
     public private(set) var cornerScaleY: Double = 1.0
 
@@ -493,7 +493,7 @@ public struct EscalationEngine: Equatable, Sendable {
         calmStreakSeconds = 0
         poseGraph.reset(to: PoseNode(activity: currentSeatedActivity))
         cornerStandProgress = 0.0
-        cornerScale = 0.90
+        cornerScale = 0.82
         cornerScaleX = 1.0
         cornerScaleY = 1.0
         activityElapsed = 0
@@ -586,7 +586,7 @@ public struct EscalationEngine: Equatable, Sendable {
         } else {
             isStandingClip = poseGraph.currentNode.isStanding
         }
-        cornerScale = isStandingClip ? 1.13 : 0.90
+        cornerScale = isStandingClip ? 1.22 : 0.82
         cornerScaleX = 1.0
         cornerScaleY = 1.0
 
@@ -606,7 +606,7 @@ public struct EscalationEngine: Equatable, Sendable {
                 cornerCharacter = standSprites[max(0, min(standSprites.count - 1, idx))]
             case .bridgeWatchToPoint:
                 let pointSprites: [CharacterID] = [
-                    .blemmiWatching, .blemmiPointT1, .blemmiPointT2, .blemmiPointT3, .blemmiPointing
+                    .blemmiWatching, .blemmiPointT1, .blemmiPointT2, .blemmiPointing
                 ]
                 let idx = poseGraph.currentFrame?.frameIndex ?? 0
                 cornerCharacter = pointSprites[max(0, min(pointSprites.count - 1, idx))]

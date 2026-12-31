@@ -108,7 +108,7 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
         case .bridgeRestToClub: return 3
         case .bridgeRestToCup: return 3
         case .bridgeRestToStand: return 8
-        case .bridgeWatchToPoint: return 5
+        case .bridgeWatchToPoint: return 4
         case .bridgeWatchToAlert: return 3
         case .reactConcerned: return 10
         case .reactShakeClub: return 10
@@ -129,7 +129,7 @@ public enum AnimationClipID: String, Codable, CaseIterable, Identifiable, Sendab
         case .bridgeRestToStand:
             return 12.0
         case .bridgeWatchToPoint:
-            return 11.0
+            return 10.0
         case .bridgeWatchToAlert:
             return 10.0
         case .reactConcerned: return 10.0
