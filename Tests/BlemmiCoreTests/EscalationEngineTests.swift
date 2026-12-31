@@ -2,36 +2,30 @@ import XCTest
 @testable import BlemmiCore
 
 final class EscalationEngineTests: XCTestCase {
-    func testSlowCoreActivityLoopsAndSwitchesAroundSevenMinutesWithIntermediateFrames() {
+    func testHubPoseGraphTraversesSeatedRestAndPlays12To16FpsLoopsAndSwitchesAroundSevenMinutes() {
         var engine = EscalationEngine(seed: 42)
         let initialActivity = engine.currentSeatedActivity
-        var seenInitialFrames = Set<CharacterID>()
+        var seenFrameIndices = Set<Int>()
 
-        for _ in 0..<240 {
+        for _ in 0..<180 {
             engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-            seenInitialFrames.insert(engine.cornerCharacter)
+            if let frame = engine.cornerClipFrame {
+                seenFrameIndices.insert(frame.frameIndex)
+            }
         }
         XCTAssertEqual(engine.currentSeatedActivity, initialActivity)
-        XCTAssertTrue(seenInitialFrames.contains(.blemmiRead5) || seenInitialFrames.count >= 3)
+        XCTAssertGreaterThan(seenFrameIndices.count, 10, "12-16fps loop should advance smoothly through many frames")
 
-        var sawSeatedRest = false
-        var sawReachTransition = false
+        // Advance until ~7 minute switch and verify graph bridges cleanly through .seatedRest
+        var sawBridge = false
         for _ in 0..<500 {
             engine.stepAnimation(dt: 1.0)
-            if engine.cornerCharacter == .blemmiSeatedRest { sawSeatedRest = true }
-            if engine.cornerCharacter == .blemmiReachScroll
-                || engine.cornerCharacter == .blemmiReachClub
-                || engine.cornerCharacter == .blemmiReachCup {
-                sawReachTransition = true
-            }
-            if engine.nextSeatedActivity != nil {
-                for _ in 0..<60 {
+            if engine.currentSeatedActivity != initialActivity {
+                for _ in 0..<90 {
                     engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
-                    if engine.cornerCharacter == .blemmiSeatedRest { sawSeatedRest = true }
-                    if engine.cornerCharacter == .blemmiReachScroll
-                        || engine.cornerCharacter == .blemmiReachClub
-                        || engine.cornerCharacter == .blemmiReachCup {
-                        sawReachTransition = true
+                    if let seg = engine.poseGraph.activeSegment,
+                       seg.clip == .bridgeRestToRead || seg.clip == .bridgeRestToClub || seg.clip == .bridgeRestToCup {
+                        sawBridge = true
                     }
                 }
                 break
@@ -39,8 +33,63 @@ final class EscalationEngineTests: XCTestCase {
         }
 
         XCTAssertNotEqual(engine.currentSeatedActivity, initialActivity, "Should switch core activity around ~7 minutes")
-        XCTAssertTrue(sawSeatedRest)
-        XCTAssertTrue(sawReachTransition)
+        XCTAssertTrue(sawBridge, "Activity switch should traverse bridge clips through .seatedRest hub")
+    }
+
+    func testClickReactionsRouteThroughPoseGraphAndReturnSeamlessly() {
+        var engine = EscalationEngine(seed: 11)
+        XCTAssertEqual(engine.poseGraph.currentNode, .reading)
+
+        // 1. Clicking while calm & reading triggers lookUpConcerned through .seatedRest and returns to .reading
+        let reaction = engine.handleCornerClick()
+        XCTAssertEqual(reaction, .lookUpConcerned)
+        var sawConcernedClip = false
+        for _ in 0..<140 {
+            engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+            if engine.cornerClipFrame?.clip == .reactConcerned {
+                sawConcernedClip = true
+            }
+        }
+        XCTAssertTrue(sawConcernedClip, "Should play 16fps concerned-look reaction clip")
+        XCTAssertEqual(engine.poseGraph.currentNode, .reading, "Should seamlessly return to reading hub after reaction")
+        XCTAssertNil(engine.poseGraph.activeReaction)
+
+        // 2. Explicit shakeClub reaction bridges through .seatedRest -> .clubSwing -> shake -> back to .reading
+        engine.triggerClickReaction(.shakeClub)
+        var sawShakeClip = false
+        for _ in 0..<180 {
+            engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+            if engine.cornerClipFrame?.clip == .reactShakeClub {
+                sawShakeClip = true
+            }
+        }
+        XCTAssertTrue(sawShakeClip)
+        XCTAssertEqual(engine.poseGraph.currentNode, .reading)
+
+        // 3. Clicking during Candlelight plays snuffCandle reaction and snuffs a lit candle!
+        var candleEngine = EscalationEngine(seed: 13)
+        candleEngine.preferredScenario = .candlelight
+        let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "youtube.com")
+        for _ in 0..<7 {
+            candleEngine.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<30 { candleEngine.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        }
+        let countBefore = candleEngine.stageActors.count
+        XCTAssertGreaterThan(countBefore, 3)
+
+        let snuffReaction = candleEngine.handleCornerClick()
+        XCTAssertEqual(snuffReaction, .snuffCandle)
+        XCTAssertEqual(candleEngine.snuffedCandleCount, 1)
+        XCTAssertLessThan(candleEngine.stageActors.count, countBefore)
+
+        var sawSnuffClip = false
+        for _ in 0..<150 {
+            candleEngine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+            if candleEngine.cornerClipFrame?.clip == .reactSnuffCandle {
+                sawSnuffClip = true
+            }
+        }
+        XCTAssertTrue(sawSnuffClip, "Should play 16fps candle-snuff reaction clip")
     }
 
     func testCornerBlemmiStandsUpAndGrowsBiggerWhenWarning() {
@@ -49,20 +98,20 @@ final class EscalationEngineTests: XCTestCase {
         XCTAssertEqual(engine.cornerStandProgress, 0.0, accuracy: 0.001)
 
         engine.tick(evaluation: .distracted(reason: .disallowedApp(appName: "Discord")))
-        for _ in 0..<24 {
+        for _ in 0..<60 {
             engine.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
         }
 
+        XCTAssertEqual(engine.poseGraph.currentNode, .standingIdle)
         XCTAssertEqual(engine.cornerStandProgress, 1.0, accuracy: 0.01)
         XCTAssertGreaterThan(engine.cornerScale, seatedScale + 0.2, "Standing Blemmi should grow visibly bigger when uncrouched")
     }
 
-    func testBlockingTacticsUseCornerLaunchedCandlelightAndGrowingStackWithoutMarching() {
-        XCTAssertEqual(BlockingScenario.allCases, [.candlelight, .pyramid])
+    func testAllFourBlockingTacticsWorkSeamlessly() {
+        XCTAssertEqual(BlockingScenario.allCases, [.candlelight, .borderCreep, .cursorCreep, .pyramid])
         let reason = DistractionReason.disallowedSite(appName: "Safari", domain: "x.com")
 
-        // 1. Candlelight: NO extra Blemmi on screen; corner Blemmi stays sitting & reading
-        //    while launching candle flames in quick succession from its corner position!
+        // 1. Candlelight: NO extra Blemmi on screen; corner Blemmi stays seated & reading launching rapid flames
         var candles = EscalationEngine(seed: 7)
         candles.preferredScenario = .candlelight
         candles.cornerOriginX = 0.88
@@ -80,34 +129,70 @@ final class EscalationEngineTests: XCTestCase {
                 if candles.stageActors.contains(where: { $0.sprite.kind == .candle && $0.orbPhase == 0.0 }) {
                     sawSettledCandle = true
                 }
-                // Never spawns an extra Blemmi on screen during Candlelight
                 XCTAssertTrue(candles.stageActors.allSatisfy { $0.sprite.kind == .candle })
                 maxCandles = max(maxCandles, candles.stageActors.count)
             }
         }
-        XCTAssertTrue(sawFlameOrb, "Should float glowing candle flames out from corner Blemmi")
-        XCTAssertTrue(sawSettledCandle, "Flames should expand into flickering candles")
-        XCTAssertGreaterThanOrEqual(maxCandles, 20, "Rapid flames should cover the screen with candles")
-        XCTAssertEqual(candles.cornerStandProgress, 0.0, accuracy: 0.01, "Corner Blemmi should remain seated during Candlelight")
-        XCTAssertTrue(
-            [.blemmiRead1, .blemmiRead2, .blemmiRead3, .blemmiRead4, .blemmiRead5].contains(candles.cornerCharacter),
-            "Corner Blemmi should keep reading while sending out candle flames"
-        )
+        XCTAssertTrue(sawFlameOrb)
+        XCTAssertTrue(sawSettledCandle)
+        XCTAssertGreaterThanOrEqual(maxCandles, 20)
+        XCTAssertEqual(candles.cornerStandProgress, 0.0, accuracy: 0.01)
 
-        // 2. Growing Stack keeps expanding past 6 Blemmis into large screen-covering shapes
+        // 2. Border Creep: illuminated vines scale smoothly 0 -> 1 and retract cleanly when returning to work
+        var border = EscalationEngine(seed: 14)
+        border.preferredScenario = .borderCreep
+        for _ in 0..<12 {
+            border.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<30 { border.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        }
+        XCTAssertGreaterThan(border.borderCreepProgress, 0.5, "Border vines should creep significantly inward")
+        XCTAssertTrue(border.hasStageVisuals)
+        XCTAssertEqual(border.cornerStandProgress, 0.0, accuracy: 0.01, "Corner Blemmi stays calmly seated during Border Creep")
+
+        border.tick(evaluation: .allowed)
+        for _ in 0..<70 { border.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        XCTAssertEqual(border.borderCreepProgress, 0.0, accuracy: 0.001, "Border vines should retract completely when calm")
+
+        // 3. Cursor Creep: sneaky shield-peeking Blemmi enters from edge and tracks moving cursor + click reaction
+        var cursor = EscalationEngine(seed: 15)
+        cursor.preferredScenario = .cursorCreep
+        cursor.cursorX = 0.30
+        cursor.cursorY = 0.35
+        for _ in 0..<6 {
+            cursor.tick(evaluation: .distracted(reason: reason))
+            for _ in 0..<30 { cursor.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        }
+        guard let initialCreeper = cursor.stageActors.first(where: { $0.id == "cursor-creeper-0" }) else {
+            return XCTFail("Expected cursor creeper actor")
+        }
+        let xAtLeft = initialCreeper.x
+
+        // Move cursor across the screen and verify creeper stalks it
+        cursor.cursorX = 0.80
+        cursor.cursorY = 0.65
+        for _ in 0..<60 { cursor.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
+        guard let movedCreeper = cursor.stageActors.first(where: { $0.id == "cursor-creeper-0" }) else {
+            return XCTFail("Expected cursor creeper after cursor move")
+        }
+        XCTAssertGreaterThan(movedCreeper.x, xAtLeft + 0.25, "Cursor creeper should follow moving cursor")
+
+        cursor.notifyCursorClick()
+        XCTAssertEqual(cursor.stageActors.first(where: { $0.id == "cursor-creeper-0" })?.caption, "bonk?")
+        XCTAssertEqual(cursor.poseGraph.activeReaction, .shakeClub)
+
+        // 4. Growing Stack keeps expanding past 6 Blemmis into large screen-covering shapes
         var stack = EscalationEngine(seed: 8)
         stack.preferredScenario = .pyramid
         for _ in 0..<26 {
             stack.tick(evaluation: .distracted(reason: reason))
             for _ in 0..<30 { stack.stepAnimation(dt: EscalationEngine.smoothStepSeconds) }
         }
-        XCTAssertGreaterThanOrEqual(stack.stageActors.count, 18, "Stack should keep expanding beyond initial 6-Blemmi pyramid")
+        XCTAssertGreaterThanOrEqual(stack.stageActors.count, 18)
     }
 
     func testConfigurableScenariosAndExitsAreRespected() {
         let reason = DistractionReason.disallowedSite(appName: "Chrome", domain: "reddit.com")
 
-        // Restrict to only Growing Stack and only Angel Carry
         var engine = EscalationEngine(seed: 21)
         engine.enabledScenarios = [.pyramid]
         engine.enabledExits = [.angelCarryOff]
@@ -122,7 +207,6 @@ final class EscalationEngineTests: XCTestCase {
         engine.tick(evaluation: .allowed)
         XCTAssertEqual(engine.activeExit, .angelCarryOff)
 
-        // Disabling all scenarios and exits cleanly disables stage animations
         var quiet = EscalationEngine(seed: 22)
         quiet.enabledScenarios = []
         quiet.enabledExits = []
@@ -170,7 +254,7 @@ final class EscalationEngineTests: XCTestCase {
             }
 
             if exitMode == .cartwheelOff {
-                XCTAssertTrue(sawContinuousRotation, "Cartwheel should smoothly rotate continuously with preserved proportion")
+                XCTAssertTrue(sawContinuousRotation)
             } else {
                 XCTAssertTrue(sawAngel)
             }

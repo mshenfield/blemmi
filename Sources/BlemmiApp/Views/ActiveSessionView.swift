@@ -11,8 +11,12 @@ struct ActiveSessionView: View {
 
             CharacterSpriteView(
                 character: appState.escalation.cornerCharacter,
-                size: 130
+                size: 130,
+                clipFrame: appState.escalation.cornerClipFrame
             )
+            .onTapGesture {
+                appState.clickCompanion()
+            }
 
             VStack(spacing: 4) {
                 Text(appState.formattedRemainingTime)

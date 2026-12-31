@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="Blemmi"
 BUNDLE_ID="com.blemmi.app"
-VERSION="${BLEMMI_VERSION:-1.6.0}"
+VERSION="${BLEMMI_VERSION:-2.0.0}"
 BUILD_DIR="${ROOT_DIR}/dist"
 APP_BUNDLE="${BUILD_DIR}/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"
@@ -42,8 +42,11 @@ cp "${BUILD_DIR}/${APP_NAME}-universal" "${MACOS_DIR}/${APP_NAME}"
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 rm -f "${BUILD_DIR}/${APP_NAME}-universal"
 
-# Copy sprites directly and also keep SwiftPM resource bundle for Bundle.module compatibility
+# Copy sprites + 12-16fps clip strips directly and keep SwiftPM resource bundle for Bundle.module compatibility
 cp "${ROOT_DIR}/Sources/BlemmiApp/Resources/Sprites/"*.png "${RESOURCES_DIR}/Sprites/"
+if [[ -d "${ROOT_DIR}/Sources/BlemmiApp/Resources/Sprites/Clips" ]]; then
+    cp -R "${ROOT_DIR}/Sources/BlemmiApp/Resources/Sprites/Clips" "${RESOURCES_DIR}/Sprites/"
+fi
 if [[ -d "${RESOURCE_BUNDLE}" ]]; then
     cp -R "${RESOURCE_BUNDLE}" "${RESOURCES_DIR}/"
 fi

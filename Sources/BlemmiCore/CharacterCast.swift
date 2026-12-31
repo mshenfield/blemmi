@@ -5,6 +5,7 @@ public enum CharacterKind: String, Codable, CaseIterable, Sendable {
     case blemmye
     case angel
     case candle
+    case ornament
 }
 
 /// The 3 slow, laconic seated core activities that Blemmi loops calmly and rotates roughly every 10 minutes.
@@ -105,14 +106,20 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
 
     case blemmiConjure1 = "blemmi_conjure_1"
     case blemmiConjure2 = "blemmi_conjure_2"
+    case blemmiConcernedUp = "blemmi_concerned_up"
+    case blemmiShakeClub1 = "blemmi_shake_club_1"
+    case blemmiShakeClub2 = "blemmi_shake_club_2"
+    case blemmiSnuffCandle1 = "blemmi_snuff_candle_1"
+    case blemmiSnuffCandle2 = "blemmi_snuff_candle_2"
 
-    // 8 normalized standing Blemmi poses (uniform 456px body height inside 512x512)
+    // 9 normalized standing / peeking Blemmi poses
     case blemmiDone = "blemmi_done"
     case blemmiWatching = "blemmi_watching"
     case blemmiPointing = "blemmi_pointing"
     case blemmiTorch = "blemmi_torch"
     case blemmiCharging = "blemmi_charging"
     case blemmiBrace = "blemmi_brace"
+    case blemmiPeekCursor = "blemmi_peek_cursor"
     case blemmiCartwheel1 = "blemmi_cartwheel_1"
     case blemmiCartwheel2 = "blemmi_cartwheel_2"
 
@@ -125,6 +132,10 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     case candle2 = "candle_2"
     case candle3 = "candle_3"
 
+    // 2 illuminated manuscript marginalia border vine textures
+    case vineCornerGothic = "vine_corner_gothic"
+    case vineEdgeGothic = "vine_edge_gothic"
+
     public var id: String { rawValue }
 
     /// Bundled PNG filename without extension.
@@ -136,6 +147,8 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return .angel
         case .candle1, .candle2, .candle3:
             return .candle
+        case .vineCornerGothic, .vineEdgeGothic:
+            return .ornament
         default:
             return .blemmye
         }
@@ -152,15 +165,20 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiClub1, .blemmiClub2, .blemmiClub3: return "Blemmi (Club Swing)"
         case .blemmiCup1, .blemmiCup2, .blemmiCup3: return "Blemmi (Warm Cup)"
         case .blemmiConjure1, .blemmiConjure2: return "Blemmi (Lighting Candle)"
+        case .blemmiConcernedUp: return "Blemmi (Concerned)"
+        case .blemmiShakeClub1, .blemmiShakeClub2: return "Blemmi (Club Shake)"
+        case .blemmiSnuffCandle1, .blemmiSnuffCandle2: return "Blemmi (Candle Snuff)"
         case .blemmiDone: return "Blemmi (Done)"
         case .blemmiWatching: return "Blemmi (Watching)"
         case .blemmiPointing: return "Blemmi (Pointing)"
         case .blemmiTorch: return "Blemmi (Lights Out)"
         case .blemmiCharging: return "Blemmi (Leaping)"
         case .blemmiBrace: return "Blemmi (Stack Base)"
+        case .blemmiPeekCursor: return "Blemmi (Cursor Creep)"
         case .blemmiCartwheel1, .blemmiCartwheel2: return "Blemmi (Cartwheel)"
         case .angelCarry1, .angelCarry2: return "Carrier Angel"
         case .candle1, .candle2, .candle3: return "Beeswax Candle"
+        case .vineCornerGothic, .vineEdgeGothic: return "Marginalia Vine"
         }
     }
 
@@ -168,15 +186,21 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     public var note: String {
         switch self {
         case .blemmiSeatedRest:
-            return "Calm pause with book, club, and cup resting nearby."
+            return "Canonical calm hub pose with book, club, and cup resting nearby."
         case .blemmiReachScroll, .blemmiRead1, .blemmiRead2, .blemmiRead3, .blemmiRead4, .blemmiRead5:
-            return "Reads calmly, flips pages, and watches each page settle."
+            return "Reads calmly at 12 fps, flips pages, and watches each page settle."
         case .blemmiReachClub, .blemmiClub1, .blemmiClub2, .blemmiClub3:
-            return "Lazily swings its wooden club back and forth."
+            return "Lazily swings its wooden club back and forth at 16 fps."
         case .blemmiReachCup, .blemmiCup1, .blemmiCup2, .blemmiCup3:
-            return "Unhurriedly lifts and sips a warm clay cup."
+            return "Unhurriedly lifts and sips a warm clay cup at 12 fps."
         case .blemmiConjure1, .blemmiConjure2:
             return "Sends glowing candle flames out to expand into beeswax candles."
+        case .blemmiConcernedUp:
+            return "Click reaction: looks straight up with wide concerned brows."
+        case .blemmiShakeClub1, .blemmiShakeClub2:
+            return "Click reaction: hoists and briskly shakes its knobby club."
+        case .blemmiSnuffCandle1, .blemmiSnuffCandle2:
+            return "Click reaction: blows & lowers a brass snuffer bell with smoke curl."
         case .blemmiDone:
             return "Laurel sprig when you return to your task."
         case .blemmiWatching:
@@ -189,12 +213,16 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return "Bounds briskly into stack formation."
         case .blemmiBrace:
             return "Stacks shoulder-to-shoulder into growing walls."
+        case .blemmiPeekCursor:
+            return "Creeps slyly beside your mouse cursor peeking around its shield."
         case .blemmiCartwheel1, .blemmiCartwheel2:
             return "Smoothly cartwheels off screen when you get back to work."
         case .angelCarry1, .angelCarry2:
             return "Swoops from the top of the screen to carry Blemmis away."
         case .candle1, .candle2, .candle3:
             return "Flickering beeswax taper in hammered brass chamberstick."
+        case .vineCornerGothic, .vineEdgeGothic:
+            return "Gold-leaf acanthus marginalia vines that creep inward to frame the window."
         }
     }
 
@@ -231,15 +259,15 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
     public static var galleryCast: [CharacterID] {
         [
             .blemmiSeatedRest,
-            .blemmiRead1,
             .blemmiRead4,
-            .blemmiRead5,
             .blemmiClub1,
             .blemmiCup3,
-            .blemmiConjure2,
+            .blemmiConcernedUp,
+            .blemmiShakeClub1,
+            .blemmiSnuffCandle2,
+            .blemmiPeekCursor,
             .candle1,
-            .blemmiWatching,
-            .blemmiCharging,
+            .vineCornerGothic,
             .blemmiBrace,
             .blemmiCartwheel1,
             .angelCarry1
@@ -259,6 +287,12 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
             return ["sipp.", "mm.", "warm.", "ah."]
         case .blemmiConjure1, .blemmiConjure2:
             return ["poof.", "light.", "cozy.", "more wax."]
+        case .blemmiConcernedUp:
+            return ["hmm?", "oi?", "uh...", "wuh?"]
+        case .blemmiShakeClub1, .blemmiShakeClub2:
+            return ["bonk?", "hrm!", "eh!", "shoo."]
+        case .blemmiSnuffCandle1, .blemmiSnuffCandle2:
+            return ["pffft.", "snuff.", "hush.", "poof."]
         case .blemmiDone:
             return ["mhm.", "aye.", "good.", "nyeh."]
         case .blemmiWatching:
@@ -268,15 +302,19 @@ public enum CharacterID: String, Codable, CaseIterable, Sendable, Identifiable {
         case .blemmiTorch:
             return ["pffft.", "snuff.", "dark now.", "hush."]
         case .blemmiCharging:
-            return ["blm blm.", "hup hup.", "bonk bonk.", "march."]
+            return ["blm blm.", "hup hup.", "bonk bonk.", "hup."]
         case .blemmiBrace:
             return ["hup.", "stack.", "steady.", "oof."]
+        case .blemmiPeekCursor:
+            return ["hmm.", "whatcha clickin?", "oi.", "peek."]
         case .blemmiCartwheel1, .blemmiCartwheel2:
             return ["whee.", "fwoop.", "tumble.", "bye."]
         case .angelCarry1, .angelCarry2:
             return ["up.", "come along.", "down yon.", "aloft."]
         case .candle1, .candle2, .candle3:
             return ["flicker.", "warm."]
+        case .vineCornerGothic, .vineEdgeGothic:
+            return ["creep.", "gold leaf."]
         }
     }
 }

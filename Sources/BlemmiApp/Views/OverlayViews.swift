@@ -31,8 +31,8 @@ struct SpeechBubbleView: View {
     }
 }
 
-/// Floating corner companion (Blemmi) that smoothly sits for slow activities and seamlessly
-/// stands up & grows bigger when warning/scolding.
+/// Floating corner companion (Blemmi) driven by the 12-16 fps Hub-Pose Transition Graph.
+/// Clicking Blemmi in any state triggers a seamless click reaction (concerned look up, club shake, or candle snuff).
 @MainActor
 struct CornerCompanionView: View {
     @Bindable var appState: AppState
@@ -53,7 +53,8 @@ struct CornerCompanionView: View {
             CharacterSpriteView(
                 character: appState.escalation.cornerCharacter,
                 size: 126 * appState.escalation.cornerScale,
-                smoothCrossfade: true
+                smoothCrossfade: true,
+                clipFrame: appState.escalation.cornerClipFrame
             )
             .scaleEffect(
                 x: appState.escalation.cornerScaleX,
@@ -62,9 +63,7 @@ struct CornerCompanionView: View {
             )
             .shadow(color: .black.opacity(0.26), radius: 8, x: 0, y: 4)
             .onTapGesture {
-                if isDistracted {
-                    appState.pokeFigure()
-                }
+                appState.clickCompanion()
             }
             .animation(.easeInOut(duration: 0.08), value: appState.escalation.cornerScale)
             .animation(.easeInOut(duration: 0.08), value: appState.escalation.cornerScaleX)
@@ -122,8 +121,144 @@ struct CornerCompanionView: View {
     }
 }
 
+/// Scalable High Gothic illuminated manuscript border that creeps inward from all four edges,
+/// adapting cleanly to any window or display size and aspect ratio.
+@MainActor
+struct BorderCreepOverlayView: View {
+    let progress: Double
+    let time: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            let minDim = min(w, h)
+            let p = max(0.0, min(1.0, progress))
+            let sway = sin(time * 1.15) * 4.0 * p
+
+            ZStack {
+                // Soft burnished parchment & gold-leaf edge vignette creeping inward
+                RoundedRectangle(cornerRadius: 0)
+                    .stroke(
+                        Color(red: 0.88, green: 0.78, blue: 0.56).opacity(0.36 * p),
+                        lineWidth: minDim * 0.44 * p
+                    )
+
+                // Three progressive layers of illuminated edge vines along all 4 sides
+                if let edgeImg = SpriteLoader.shared.nsImage(for: .vineEdgeGothic) {
+                    let stripThickness = max(56.0, minDim * (0.14 + 0.08 * p))
+                    let maxReachX = w * 0.40
+                    let maxReachY = h * 0.40
+
+                    ForEach(0..<3, id: \.self) { ring in
+                        let ringStart = Double(ring) * 0.26
+                        let ringP = max(0.0, min(1.0, (p - ringStart) / max(0.24, 1.0 - ringStart)))
+                        if ringP > 0.01 {
+                            let insetY = -stripThickness * 0.6 + (Double(ring) * 0.28 + ringP * 0.42) * maxReachY * 0.85
+                            let insetX = -stripThickness * 0.6 + (Double(ring) * 0.28 + ringP * 0.42) * maxReachX * 0.85
+                            let ringScale = 1.0 - Double(ring) * 0.08
+                            let ringOpacity = min(1.0, ringP * 1.45)
+
+                            // Top edge vine
+                            Image(nsImage: edgeImg)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: w * (1.02 - Double(ring) * 0.08), height: stripThickness * ringScale)
+                                .scaleEffect(x: ring % 2 == 1 ? -1 : 1, y: 1)
+                                .position(x: w * 0.5 + sway * (ring % 2 == 0 ? 1 : -1), y: insetY)
+                                .opacity(ringOpacity)
+
+                            // Bottom edge vine
+                            Image(nsImage: edgeImg)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: w * (1.02 - Double(ring) * 0.08), height: stripThickness * ringScale)
+                                .scaleEffect(x: ring % 2 == 0 ? -1 : 1, y: -1)
+                                .position(x: w * 0.5 - sway * (ring % 2 == 0 ? 1 : -1), y: h - insetY)
+                                .opacity(ringOpacity)
+
+                            // Left edge vine (rotated 90°)
+                            Image(nsImage: edgeImg)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: h * (1.02 - Double(ring) * 0.08), height: stripThickness * ringScale)
+                                .rotationEffect(.degrees(90))
+                                .scaleEffect(x: 1, y: ring % 2 == 1 ? -1 : 1)
+                                .position(x: insetX, y: h * 0.5 + sway)
+                                .opacity(ringOpacity)
+
+                            // Right edge vine (rotated -90°)
+                            Image(nsImage: edgeImg)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: h * (1.02 - Double(ring) * 0.08), height: stripThickness * ringScale)
+                                .rotationEffect(.degrees(-90))
+                                .scaleEffect(x: 1, y: ring % 2 == 0 ? -1 : 1)
+                                .position(x: w - insetX, y: h * 0.5 - sway)
+                                .opacity(ringOpacity)
+                        }
+                    }
+                }
+
+                // Four illuminated L-corner acanthus ornaments growing inward from every corner
+                if let cornerImg = SpriteLoader.shared.nsImage(for: .vineCornerGothic) {
+                    let cornerSize = minDim * (0.28 + 0.44 * p)
+                    let pullIn = minDim * 0.08 * p
+                    let cornerOpacity = min(1.0, p * 2.2)
+
+                    // Top-left
+                    Image(nsImage: cornerImg)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: cornerSize, height: cornerSize)
+                        .position(x: cornerSize * 0.5 - (1.0 - p) * cornerSize * 0.45 + pullIn,
+                                  y: cornerSize * 0.5 - (1.0 - p) * cornerSize * 0.45 + pullIn)
+                        .opacity(cornerOpacity)
+
+                    // Top-right (mirrored X)
+                    Image(nsImage: cornerImg)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .scaleEffect(x: -1, y: 1)
+                        .frame(width: cornerSize, height: cornerSize)
+                        .position(x: w - cornerSize * 0.5 + (1.0 - p) * cornerSize * 0.45 - pullIn,
+                                  y: cornerSize * 0.5 - (1.0 - p) * cornerSize * 0.45 + pullIn)
+                        .opacity(cornerOpacity)
+
+                    // Bottom-left (mirrored Y)
+                    Image(nsImage: cornerImg)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .scaleEffect(x: 1, y: -1)
+                        .frame(width: cornerSize, height: cornerSize)
+                        .position(x: cornerSize * 0.5 - (1.0 - p) * cornerSize * 0.45 + pullIn,
+                                  y: h - cornerSize * 0.5 + (1.0 - p) * cornerSize * 0.45 - pullIn)
+                        .opacity(cornerOpacity)
+
+                    // Bottom-right (mirrored X & Y)
+                    Image(nsImage: cornerImg)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .scaleEffect(x: -1, y: -1)
+                        .frame(width: cornerSize, height: cornerSize)
+                        .position(x: w - cornerSize * 0.5 + (1.0 - p) * cornerSize * 0.45 - pullIn,
+                                  y: h - cornerSize * 0.5 + (1.0 - p) * cornerSize * 0.45 - pullIn)
+                        .opacity(cornerOpacity)
+                }
+            }
+            .frame(width: w, height: h)
+            .shadow(color: .black.opacity(0.28), radius: 8, x: 0, y: 3)
+        }
+        .ignoresSafeArea()
+    }
+}
+
 /// Full-screen transparent click-through stage rendering smooth 30 Hz choreography:
-/// palm-orb-to-candle expansion, marching Blemmis, jumping stacks, and smooth cartwheels.
+/// illuminated border creep, corner-launched candle flames, cursor creepers, growing stacks, and exits.
 @MainActor
 struct StageOverlayView: View {
     @Bindable var appState: AppState
@@ -131,6 +266,14 @@ struct StageOverlayView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
+                if appState.escalation.borderCreepProgress > 0.005 {
+                    BorderCreepOverlayView(
+                        progress: appState.escalation.borderCreepProgress,
+                        time: appState.escalation.borderCreepTime
+                    )
+                    .zIndex(0.5)
+                }
+
                 ForEach(appState.escalation.stageActors) { actor in
                     let spriteSize = EscalationEngine.baseSpritePoints * actor.scale
                     VStack(spacing: 4) {
@@ -156,7 +299,7 @@ struct StageOverlayView: View {
                                     .offset(y: actor.orbPhase > 0.5 ? 0 : -spriteSize * 0.16)
                             }
 
-                            // Glowing golden candlelight orb floating out of Blemmi's palm before expanding into a candle
+                            // Glowing golden candle flame floating out from corner Blemmi before expanding into a candle
                             if actor.orbPhase > 0.01 {
                                 Circle()
                                     .fill(
@@ -175,7 +318,6 @@ struct StageOverlayView: View {
                                     .opacity(actor.orbPhase)
                             }
 
-                            // Expanding sprite (smoothly materializes out of the glowing orb when orbPhase -> 0)
                             let spriteOpacity = max(0.0, 1.0 - actor.orbPhase)
                             if spriteOpacity > 0.01 {
                                 CharacterSpriteView(

@@ -34,35 +34,42 @@ struct CastAndHelpView: View {
                     }
                 }
 
-                // Quick scenario & exit configurator + desktop testers
+                // Quick scenario, reaction & exit configurator + desktop testers
                 GroupBox {
                     VStack(alignment: .leading, spacing: 9) {
-                        Text("Animations & desktop preview")
+                        Text("Animations, reactions & desktop preview")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
 
-                        HStack(spacing: 12) {
+                        HStack(alignment: .top, spacing: 12) {
                             Text("Enabled:")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                            ForEach(BlockingScenario.allCases) { scenario in
-                                Toggle(
-                                    scenario.label,
-                                    isOn: Binding(
-                                        get: { appState.isScenarioEnabled(scenario) },
-                                        set: { _ in appState.toggleScenario(scenario) }
+                                .frame(width: 58, alignment: .leading)
+                                .padding(.top, 2)
+                            LazyVGrid(
+                                columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                                spacing: 6
+                            ) {
+                                ForEach(BlockingScenario.allCases) { scenario in
+                                    Toggle(
+                                        scenario.label,
+                                        isOn: Binding(
+                                            get: { appState.isScenarioEnabled(scenario) },
+                                            set: { _ in appState.toggleScenario(scenario) }
+                                        )
                                     )
-                                )
-                                .toggleStyle(.checkbox)
-                                .font(.system(size: 11))
+                                    .toggleStyle(.checkbox)
+                                    .font(.system(size: 11))
+                                }
                             }
-                            Spacer()
                         }
 
                         HStack(spacing: 12) {
                             Text("Exits:")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 58, alignment: .leading)
                             ForEach(ExitChoreography.allCases) { exit in
                                 Toggle(
                                     exit.label,
@@ -91,6 +98,19 @@ struct CastAndHelpView: View {
                                 .controlSize(.small)
                                 .disabled(appState.isSessionActive)
                                 .help(scenario.summary)
+                            }
+                        }
+
+                        HStack(spacing: 6) {
+                            Text("Click:")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(ClickReactionKind.allCases) { reaction in
+                                Button(reaction.label) {
+                                    appState.previewClickReaction(reaction)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
                             }
                         }
 
@@ -135,10 +155,10 @@ struct CastAndHelpView: View {
                     Text("Help")
                         .font(.system(size: 14, weight: .bold, design: .rounded))
 
-                    HelpRow(key: "Idle", value: "Slowly reads & settles pages, swings its club, or sips its warm cup—switching randomly roughly every 7 minutes.")
-                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner Blemmi stays sitting & reading while sending out candle flames in quick succession to cover the screen) and Growing Stack (Blemmis bound in and leap into bigger shapes until the screen is covered).")
+                    HelpRow(key: "Idle", value: "Fluid 12-16 fps reading (with page settle), club swing, and warm cup—switching seamlessly through the hub-pose graph roughly every 7 minutes.")
+                    HelpRow(key: "Blocking", value: "Configurable tactics: Candlelight (corner-launched flames), Border Creep (window-scaling gold-leaf vines), Cursor Creep (shield-peeking cursor stalkers), and Growing Stack.")
+                    HelpRow(key: "Clicking", value: "Click corner Blemmi anytime to trigger graph-connected reactions: look up concerned, shake club, or snuff a candle.")
                     HelpRow(key: "Exits", value: "Configurable exits when returning to work: smooth Cartwheel off-screen and/or Angel carry-away.")
-                    HelpRow(key: "Poking", value: "Clicking corner Blemmi while distracted sends another Blemmi bounding in from the screen edge.")
                     HelpRow(key: "Vow mode", value: "Blocks ending early or quitting until the timer finishes. (Option+Cmd+Q overrides in emergencies.)")
                     HelpRow(key: "Modes", value: "Defaults to blocking specific websites (all apps allowed). Optional toggle below switches to traditional allowed-apps mode; macOS system apps are always allowed.")
                     HelpRow(key: "Browsers", value: "Tab URL checks support Safari, Chrome, Arc, Brave, Edge, Vivaldi, and Orion.")

@@ -380,13 +380,52 @@ final class AppState {
         _ = monitor.activatePreferredAllowedApp(from: config.allowedApps)
     }
 
-    /// Called when the user clicks Blemmi while distracted.
-    func pokeFigure() {
+    /// Called when the user clicks corner Blemmi (calm OR distracted) to play a seamless 16 fps click reaction.
+    func clickCompanion() {
         let shouldSound = activeConfig?.playSounds ?? playSounds
-        if escalation.pokeFigure() != nil {
-            SoundEffects.playPoke(enabled: shouldSound)
+        _ = escalation.handleCornerClick()
+        SoundEffects.playPoke(enabled: shouldSound)
+        overlayCoordinator.syncOverlays(from: self)
+    }
+
+    /// Previews a specific click reaction on the corner companion through the Hub-Pose Transition Graph.
+    func previewClickReaction(_ reaction: ClickReactionKind) {
+        if isSessionActive {
+            escalation.triggerClickReaction(reaction)
+            SoundEffects.playPoke(enabled: activeConfig?.playSounds ?? playSounds)
             overlayCoordinator.syncOverlays(from: self)
+            return
         }
+        stopPreview()
+        isPreviewRunning = true
+        previewLabel = reaction.label
+        escalation = EscalationEngine()
+        escalation.triggerClickReaction(reaction)
+
+        overlayCoordinator.bind(appState: self)
+        overlayCoordinator.showCompanion()
+        SoundEffects.playPoke(enabled: playSounds)
+        overlayCoordinator.syncOverlays(from: self)
+
+        previewTask = Task { @MainActor [weak self] in
+            var frames = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(33))
+                guard !Task.isCancelled, let self, self.isPreviewRunning else { break }
+                frames += 1
+                self.escalation.stepAnimation(dt: EscalationEngine.smoothStepSeconds)
+                self.overlayCoordinator.syncOverlays(from: self)
+                if frames >= 120 && !self.escalation.poseGraph.isTransitioningOrReacting {
+                    self.stopPreview()
+                    break
+                }
+            }
+        }
+    }
+
+    /// Called when the user clicks while distracted (preserved for compatibility).
+    func pokeFigure() {
+        clickCompanion()
     }
 
     /// Toggles a desktop choreography preview (rotates configured scenarios & exits if none specified).
