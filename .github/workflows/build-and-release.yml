@@ -48,9 +48,14 @@ jobs:
           test -x dist/Blemmi.app/Contents/MacOS/Blemmi
           test -f dist/Blemmi.app/Contents/Info.plist
           test -f dist/Blemmi.app/Contents/Resources/AppIcon.icns
+          EXPECTED_SPRITES=$(ls -1 Sources/BlemmiApp/Resources/Sprites/*.png | wc -l | tr -d ' ')
           SPRITE_COUNT=$(ls -1 dist/Blemmi.app/Contents/Resources/Sprites/*.png | wc -l | tr -d ' ')
-          echo "Bundled sprites: ${SPRITE_COUNT}"
-          test "${SPRITE_COUNT}" -eq 13
+          echo "Bundled sprites: ${SPRITE_COUNT} (expected ${EXPECTED_SPRITES})"
+          test "${SPRITE_COUNT}" -eq "${EXPECTED_SPRITES}"
+          EXPECTED_CLIPS=$(ls -1 Sources/BlemmiApp/Resources/Sprites/Clips/*.png | wc -l | tr -d ' ')
+          CLIP_COUNT=$(ls -1 dist/Blemmi.app/Contents/Resources/Sprites/Clips/*.png | wc -l | tr -d ' ')
+          echo "Bundled clip strips: ${CLIP_COUNT} (expected ${EXPECTED_CLIPS})"
+          test "${CLIP_COUNT}" -eq "${EXPECTED_CLIPS}"
           lipo -info dist/Blemmi.app/Contents/MacOS/Blemmi
           codesign --verify --deep --strict --verbose=2 dist/Blemmi.app
 
